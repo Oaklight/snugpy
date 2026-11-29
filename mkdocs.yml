@@ -1,0 +1,86 @@
+site_name: SnugPy
+site_description: Compact, full-compatibility CPython runtime distributions
+site_author: Oaklight
+site_url: https://snugpy.readthedocs.io/en/latest/
+repo_name: Oaklight/snugpy
+repo_url: https://github.com/Oaklight/snugpy
+copyright: Copyright &copy; 2026 Oaklight
+
+theme:
+  name: material
+  language: en
+  palette:
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to system preference
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - navigation.indexes
+    - search.highlight
+    - search.suggest
+    - content.code.copy
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/Oaklight/snugpy
+    - icon: fontawesome/brands/python
+      link: https://pypi.org/project/snugpy/
+  alternate:
+    - name: English
+      link: /en/latest/
+      lang: en
+    - name: 中文
+      link: /zh-cn/latest/
+      lang: zh
+
+nav:
+  - Home: index.md
+  - Get Started:
+      - Installation: getting-started/installation.md
+      - Quick Start: getting-started/quickstart.md
+      - Choose a Distribution: getting-started/distributions.md
+  - Concepts:
+      - Runtime Model: concepts/runtime-model.md
+      - Compatibility: concepts/compatibility.md
+  - Guides:
+      - Build from Source: guides/build.md
+      - Package Artifacts: guides/package.md
+      - Docker and Sandboxes: guides/docker.md
+      - Conda: guides/conda.md
+  - Reference:
+      - Version Matrix: reference/version-matrix.md
+      - Runtime Libraries: reference/runtime-libraries.md
+      - CLI and Make Targets: reference/cli.md
+  - Project:
+      - Versioning: project/versioning.md
+      - Changelog: project/changelog.md
+      - License: project/license.md

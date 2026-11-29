@@ -1,0 +1,6 @@
+# Zensical is the documentation generator.
+zensical
+
+# Markdown extensions used by the site.
+pymdown-extensions>=10.0.0
+pyyaml

@@ -1,0 +1,11 @@
+# Zensical build output
+site/
+.cache/
+_build/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# OS files
+.DS_Store
