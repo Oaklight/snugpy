@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/Oaklight/snugpy/actions/workflows/ci.yml/badge.svg)](https://github.com/Oaklight/snugpy/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/snugpy.svg)](https://pypi.org/project/snugpy/)
-[![Python 版本](https://img.shields.io/pypi/pyversions/snugpy.svg)](https://pypi.org/project/snugpy/)
+[![Python 支持](https://img.shields.io/badge/Python-3.14%20built%20%7C%203.10--3.13%20planned-3776AB?logo=python&logoColor=white)](#python-版本矩阵)
+[![发布平台](https://img.shields.io/badge/release%20platform-Linux%20x86__64-brightgreen)](#系统支持矩阵)
+[![CI 平台](https://img.shields.io/badge/CI%20platforms-Linux%20ARM64%20%7C%20macOS%20ARM64%2FIntel%20%7C%20Windows%20x86__64-yellow)](#系统支持矩阵)
 [![Docker 拉取量](https://img.shields.io/docker/pulls/oaklight/snugpy.svg)](https://hub.docker.com/r/oaklight/snugpy)
 [![许可证](https://img.shields.io/github/license/Oaklight/snugpy.svg)](LICENSE)
 
@@ -20,8 +22,8 @@ SnugPy 将 CPython 变成可部署运行时。它从固定版本的 CPython 3.14
 
 **状态：** 0.1.0。`linux-x86_64` 上的 `static-lean` 已通过完整 CPython 3.14.9
 回归测试，以及允许联网的 `zerodep` 测试。其他 profile 仍为实验性。GitHub Actions
-是构建、验证和发布路径。原生 CI 任务还会构建 `linux-arm64`、`macos-arm64`、
-`macos-x86_64` 和 `windows-x86_64`；工作流通过前，这些产物不进入发布选择。
+是构建、验证和发布路径。原生 CI 任务现已构建 `linux-arm64`、`macos-arm64`、
+`macos-x86_64` 和 `windows-x86_64`；这些产物仍需显式发布批准后才进入发布选择。
 
 ## 概览
 
@@ -34,6 +36,34 @@ SnugPy 将 CPython 变成可部署运行时。它从固定版本的 CPython 3.14
 | Agent 沙盒镜像 | 31.95 MiB `scratch` 镜像 |
 | 发布目标 | `linux-x86_64` |
 | 原生构建目标 | `linux-arm64`、`macos-arm64`、`macos-x86_64`、`windows-x86_64` |
+
+## 支持矩阵
+
+### 系统支持矩阵
+
+| 目标 | 状态 | 验证范围 |
+| --- | --- | --- |
+| `linux-x86_64` | 已批准发布 | `static-lean` 已通过完整 CPython 3.14.9 回归测试和 `zerodep` 测试 |
+| `linux-arm64` | CI 已验证 | 原生 ARM64 构建、烟测、ABI 检查、打包和体积测量 |
+| `macos-arm64` | CI 已验证 | 原生 Apple Silicon 构建和打包；Homebrew dylib 路径尚未打包 |
+| `macos-x86_64` | CI 已验证 | 原生 Intel 构建和打包；同样存在 Homebrew dylib 限制 |
+| `windows-x86_64` | CI 已验证 | MSVC `PCbuild` 和 `PC/layout`；产物是 `tar.xz` 目录，不是安装器 |
+
+`CI 已验证` 表示原生工作流已完成构建、烟测、打包和测量，不代表已批准发布。
+
+### Python 版本矩阵
+
+| Python | 状态 | 说明 |
+| --- | --- | --- |
+| 3.14.9 | 已构建 | 固定发布目标；在 `linux-x86_64` 上具备发布资格 |
+| 3.13 | 计划中 | 下一个发布目标 |
+| 3.12 | 计划中 | 当前仅作为工具链解释器 |
+| 3.11 | 计划中 | 使用独立的 ABI 和构建矩阵 |
+| 3.10 | 计划中 | 工具链和 `zerodep` 的最低版本；尚未成为发布目标 |
+
+将按 CPython 3.13、3.12、3.11、3.10 的顺序陆续添加。每个次版本都需要独立的源码
+固定、扩展 ABI、测试矩阵和发布门槛。SnugPy 工具链的 Python 3.10 下限不代表已经
+提供 3.10 发行版。
 
 ## 与其他实现对比
 

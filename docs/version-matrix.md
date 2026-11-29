@@ -10,6 +10,7 @@ Snapshot source:
 - Other profile metrics: CI run `45948508874` on `main`, commit `39329e3`
 - `static-lean` metrics, image sizes, and release gate: benchmark run
   `46067091932`, commit `9e6fc6b`
+- Native platform builds: workflow run `46144504007`, commit `b8e2d8f`
 - CPython `3.14.9`
 - Release target `linux-x86_64`
 - Native build targets: `linux-arm64`, `macos-arm64`, `macos-x86_64`,
@@ -21,30 +22,33 @@ Snapshot source:
 
 | Python | Role | Status |
 | --- | --- | --- |
-| 3.10 | Minimum for the SnugPy tooling and pinned `zerodep` | Not built |
-| 3.11 | No pin | Not built |
-| 3.12 | Toolchain interpreter only | Not built |
-| 3.13 | No pin | Not built |
+| 3.10 | Planned distribution target; minimum for the SnugPy tooling and pinned `zerodep` | Planned |
+| 3.11 | Planned distribution target | Planned |
+| 3.12 | Toolchain interpreter today; planned distribution target | Planned |
+| 3.13 | Planned distribution target | Planned |
 | 3.14.9 | Pinned build target | Built, fully tested, release-eligible with `static-lean` |
 
-The 3.10 floor is a tooling requirement. It does not imply a 3.10
-distribution. Each built CPython minor version gets its own pinned source
-archive, build prefix, extension ABI, and release decision.
+The next distribution targets are CPython 3.13, 3.12, 3.11, and 3.10, in that
+order. The 3.10 floor is a tooling requirement and does not imply that a 3.10
+distribution already exists. Each built CPython minor version gets its own
+pinned source archive, build prefix, extension ABI, test matrix, and release
+decision.
 
 ## Platforms
 
 | Platform | Runner | Status |
 | --- | --- | --- |
 | `linux-x86_64` | `ubuntu-24.04` | Built, fully tested, release-approved |
-| `linux-arm64` | `ubuntu-24.04-arm` | Native CI build configured; release approval pending |
-| `macos-arm64` | `macos-15` | Native CI build configured; release approval pending |
-| `macos-x86_64` | `macos-15-intel` | Native CI build configured; release approval pending |
-| `windows-x86_64` | `windows-2025` | Native CI build configured; release approval pending |
+| `linux-arm64` | `ubuntu-24.04-arm` | CI-built and smoke-tested; release approval pending |
+| `macos-arm64` | `macos-15` | CI-built and smoke-tested; release approval pending |
+| `macos-x86_64` | `macos-15-intel` | CI-built and smoke-tested; release approval pending |
+| `windows-x86_64` | `windows-2025` | CI-built and smoke-tested; release approval pending |
 
 Linux `static-lean` is built inside `debian:bookworm`; Linux ARM64 uses the same
-container on an ARM64 runner. macOS uses native Clang and Homebrew dependencies.
-Windows uses CPython `PCbuild` and `PC/layout` with MSVC. Docker is used only
-for Linux.
+container on an ARM64 runner. macOS uses native Clang and Homebrew dependencies;
+its archives still reference Homebrew dylibs by absolute path. Windows uses
+CPython `PCbuild` and `PC/layout` with MSVC and ships a `tar.xz` layout rather
+than an installer. Docker is used only for Linux.
 
 ## Build profiles
 

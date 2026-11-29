@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/Oaklight/snugpy/actions/workflows/ci.yml/badge.svg)](https://github.com/Oaklight/snugpy/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/snugpy.svg)](https://pypi.org/project/snugpy/)
-[![Python versions](https://img.shields.io/pypi/pyversions/snugpy.svg)](https://pypi.org/project/snugpy/)
+[![Python support](https://img.shields.io/badge/Python-3.14%20built%20%7C%203.10--3.13%20planned-3776AB?logo=python&logoColor=white)](#python-version-matrix)
+[![Release platform](https://img.shields.io/badge/release%20platform-Linux%20x86__64-brightgreen)](#platform-support-matrix)
+[![CI platforms](https://img.shields.io/badge/CI%20platforms-Linux%20ARM64%20%7C%20macOS%20ARM64%2FIntel%20%7C%20Windows%20x86__64-yellow)](#platform-support-matrix)
 [![Docker pulls](https://img.shields.io/docker/pulls/oaklight/snugpy.svg)](https://hub.docker.com/r/oaklight/snugpy)
 [![License](https://img.shields.io/github/license/Oaklight/snugpy.svg)](LICENSE)
 
@@ -25,9 +27,9 @@ filesystem or network.
 **Status:** 0.1.0. `static-lean` on `linux-x86_64` passed the full CPython
 3.14.9 regression suite and the `zerodep` tests with network access. The other
 profiles remain experimental. GitHub Actions is the build, verification, and
-release path. Native CI jobs also build `linux-arm64`, `macos-arm64`,
-`macos-x86_64`, and `windows-x86_64`; those artifacts stay outside the release
-selection until their workflows pass.
+release path. Native CI jobs now build `linux-arm64`, `macos-arm64`,
+`macos-x86_64`, and `windows-x86_64`; those artifacts remain outside the
+release selection pending explicit release approval.
 
 ## At a glance
 
@@ -40,6 +42,35 @@ selection until their workflows pass.
 | Agent sandbox image | 31.95 MiB `scratch` image |
 | Release target | `linux-x86_64` |
 | Native build targets | `linux-arm64`, `macos-arm64`, `macos-x86_64`, `windows-x86_64` |
+
+## Support matrix
+
+### Platform support matrix
+
+| Target | Status | Scope |
+| --- | --- | --- |
+| `linux-x86_64` | Release-approved | `static-lean` passed the full CPython 3.14.9 regression and `zerodep` suites |
+| `linux-arm64` | CI-verified | Native ARM64 build, smoke tests, ABI check, packaging, and size measurement |
+| `macos-arm64` | CI-verified | Native Apple Silicon build and packaging; Homebrew dylib paths are not bundled yet |
+| `macos-x86_64` | CI-verified | Native Intel build and packaging; same Homebrew dylib caveat |
+| `windows-x86_64` | CI-verified | MSVC `PCbuild` and `PC/layout`; shipped as a `tar.xz` layout, not an installer |
+
+`CI-verified` means the native workflow built, smoke-tested, packaged, and
+measured the target. It does not imply release approval.
+
+### Python version matrix
+
+| Python | Status | Notes |
+| --- | --- | --- |
+| 3.14.9 | Built | Pinned distribution target; release-eligible on `linux-x86_64` |
+| 3.13 | Planned | Next distribution target |
+| 3.12 | Planned | Currently used only as the toolchain interpreter |
+| 3.11 | Planned | Separate ABI and build matrix |
+| 3.10 | Planned | Tooling and `zerodep` minimum; not yet a distribution target |
+
+SnugPy will add CPython 3.13, 3.12, 3.11, and 3.10 in that order. Each minor
+version needs its own source pin, extension ABI, test matrix, and release gate.
+The Python 3.10 floor for the SnugPy tooling is not a distribution claim.
 
 ## How SnugPy compares
 
