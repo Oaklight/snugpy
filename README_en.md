@@ -494,11 +494,15 @@ secrets before running it.
 
 ## Documentation
 
+- English documentation: <https://github.com/Oaklight/snugpy/tree/docs_en>
+- Chinese documentation: <https://github.com/Oaklight/snugpy/tree/docs_zh>
 - `README_en.md`: English README
 - `README_zh.md`: Chinese README
 - `CHANGELOG.md`: release history and known limitations
-- `docs/version-matrix.md`: Python versions, profiles, distributions, and sizes
-- `docs/runtime-libraries.md`: ABI gate, library inventory, and image sizes
+
+The documentation sites are built with Zensical from the `docs_en` and `docs_zh`
+orphan branches. The reference pages include the full version/distribution matrix
+and the ABI, library, and image inventory.
 
 ## License
 

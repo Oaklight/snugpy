@@ -434,11 +434,14 @@ Windows 任务使用 CPython 的 `PCbuild` 和 `PC/layout` 工具，不使用 Mi
 
 ## 文档
 
+- 英文文档：<https://github.com/Oaklight/snugpy/tree/docs_en>
+- 中文文档：<https://github.com/Oaklight/snugpy/tree/docs_zh>
 - `README_en.md`：英文 README
 - `README_zh.md`：中文 README
 - `CHANGELOG.md`：发布历史和已知限制
-- `docs/version-matrix.md`：Python 版本、profile、发行变体和大小
-- `docs/runtime-libraries.md`：ABI 检查、库清单和镜像大小
+
+文档站点由 Zensical 从 `docs_en` 和 `docs_zh` orphan 分支构建。参考区包含完整的
+版本/发行矩阵，以及 ABI、外部库和镜像清单。
 
 ## 许可证
 
