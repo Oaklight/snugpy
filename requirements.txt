@@ -1,0 +1,6 @@
+# Zensical 文档生成器
+zensical
+
+# 站点使用的 Markdown 扩展
+pymdown-extensions>=10.0.0
+pyyaml

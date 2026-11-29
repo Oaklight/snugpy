@@ -1,0 +1,11 @@
+# Zensical 构建输出
+site/
+.cache/
+_build/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 系统文件
+.DS_Store
