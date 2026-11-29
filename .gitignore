@@ -21,3 +21,7 @@ __pycache__/
 
 # OS files
 .DS_Store
+
+# Documentation worktrees (orphan branches)
+docs_en/
+docs_zh/
