@@ -136,7 +136,9 @@ class ConfigTests(unittest.TestCase):
         self.assertIn("-ffunction-sections", lean.cflags)
         self.assertIn("--gc-sections", lean.ldflags)
         self.assertIn("--disable-shared", static_lean.configure)
-        self.assertIn("--without-doc-strings", static_lean.configure)
+        # torch.distributed.rpc asserts RRef method docstrings at import time,
+        # so static-lean must keep docstrings (verified torch 2.11.0+cu128).
+        self.assertNotIn("--without-doc-strings", static_lean.configure)
         self.assertEqual(static_lean.cc, "clang")
         self.assertIn("-fno-unwind-tables", static_lean.cflags)
         self.assertIn("-fvisibility=hidden", static_lean.cflags)
