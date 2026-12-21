@@ -11,7 +11,9 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +24,7 @@ from snugpy_build.build import (  # noqa: E402
     _flags_in_makefile,
     _install_environment,
 )
+from snugpy_build.cli import main as cli_main
 from snugpy_build.config import ConfigError, load_config  # noqa: E402
 from snugpy_build.distributions import (  # noqa: E402
     DistributionError,
@@ -39,6 +42,7 @@ from snugpy_build.package import (  # noqa: E402
     _is_macho,
     _select_strip,
     _strip_tree,
+    package,
 )
 from snugpy_build.paths import BuildPaths  # noqa: E402
 from snugpy_build.report import _row, _write_report  # noqa: E402
@@ -126,7 +130,9 @@ class ConfigTests(unittest.TestCase):
         self.assertIn("--with-lto", lto.configure)
         self.assertEqual(clang.cc, "clang")
         self.assertEqual(clang.cflags, "-Oz")
-        self.assertIn("--without-doc-strings", lean.configure)
+        # torch.distributed.rpc asserts RRef method docstrings at import time,
+        # so lean must keep docstrings (verified with torch 2.11.0+cu128).
+        self.assertNotIn("--without-doc-strings", lean.configure)
         self.assertIn("-ffunction-sections", lean.cflags)
         self.assertIn("--gc-sections", lean.ldflags)
         self.assertIn("--disable-shared", static_lean.configure)
@@ -651,6 +657,172 @@ class PackageTests(unittest.TestCase):
 
             with self.assertRaises(PackageError):
                 _install_license_files(staging, project, root / "source")
+
+
+class PackageVariantTests(unittest.TestCase):
+    """Per-variant smoke failures must not discard successful archives."""
+
+    def setUp(self) -> None:
+        self.config = load_config(ROOT)
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        resolved = self.config.resolve("3.14", "baseline", "linux-x86_64")
+        self.spec = replace(resolved, root=self.root)
+        prefix = (
+            self.root
+            / "out"
+            / resolved.version.tag
+            / resolved.target.name
+            / resolved.profile.name
+        )
+        (prefix / "bin").mkdir(parents=True)
+        (prefix / "bin" / "python3.14").write_text("#!/bin/sh\n", encoding="utf-8")
+        (self.root / "licenses").mkdir()
+        (self.root / "LICENSE").write_text("mit\n", encoding="utf-8")
+        (self.root / "THIRD_PARTY_LICENSES.md").write_text(
+            "third-party\n", encoding="utf-8"
+        )
+        (self.root / "licenses" / "CPython-PSF-LICENSE.txt").write_text(
+            "psf\n", encoding="utf-8"
+        )
+
+    @staticmethod
+    def _fake_smoke(
+        archive: Path,
+        version: str,
+        profile_cc: str,
+        imports: tuple[str, ...] = (),
+    ) -> dict[str, object]:
+        if "tkinter" in imports:
+            raise PackageError(
+                "extracted package smoke test failed with exit code 1: "
+                "No module named '_tkinter'"
+            )
+        return {
+            "runtime_root": str(archive.parent / "runtime"),
+            "python": str(archive.parent / "runtime" / "bin" / "python3.14"),
+            "imports": list(imports),
+            "status": "pass",
+        }
+
+    def _package(self, only: list[str]) -> dict[str, Any]:
+        with (
+            patch(
+                "snugpy_build.package._strip_tree",
+                return_value={"skipped": "test"},
+            ),
+            patch(
+                "snugpy_build.package._smoke_extracted",
+                side_effect=self._fake_smoke,
+            ),
+        ):
+            return package(self.spec, only=only)
+
+    def test_failed_variant_keeps_successful_variants(self) -> None:
+        metadata = self._package(["headless", "headed", "nano"])
+        variants = metadata["variants"]
+        self.assertEqual(variants["headless"]["status"], "pass")
+        self.assertEqual(variants["nano"]["status"], "pass")
+        self.assertEqual(variants["headed"]["status"], "fail")
+        self.assertIn(
+            "No module named '_tkinter'", variants["headed"]["smoke"]["error"]
+        )
+        self.assertEqual(
+            metadata["failures"],
+            [
+                {
+                    "distribution": "headed",
+                    "error": variants["headed"]["smoke"]["error"],
+                }
+            ],
+        )
+        self.assertEqual(metadata["status"], "pass")
+        for name in ("headless", "headed", "nano"):
+            self.assertTrue(Path(variants[name]["archive"]).is_file())
+        paths = BuildPaths(self.spec)
+        self.assertTrue(paths.package_metadata.is_file())
+        on_disk = json.loads(paths.package_metadata.read_text(encoding="utf-8"))
+        self.assertEqual(on_disk["variants"]["headed"]["status"], "fail")
+        self.assertEqual(on_disk["variants"]["nano"]["status"], "pass")
+
+    def test_targeted_rebuild_preserves_previous_variants(self) -> None:
+        self._package(["headless", "nano"])
+        metadata = self._package(["headed"])
+        variants = metadata["variants"]
+        self.assertEqual(variants["headless"]["status"], "pass")
+        self.assertEqual(variants["nano"]["status"], "pass")
+        self.assertEqual(variants["headed"]["status"], "fail")
+        self.assertEqual(
+            [failure["distribution"] for failure in metadata["failures"]],
+            ["headed"],
+        )
+
+
+class PackageCliTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.config = load_config(ROOT)
+
+    @staticmethod
+    def _metadata(statuses: dict[str, str]) -> dict[str, Any]:
+        return {
+            "variants": {name: {"status": status} for name, status in statuses.items()}
+        }
+
+    def _run(self, argv: list[str], metadata: dict[str, Any]) -> int:
+        with (
+            patch("snugpy_build.cli._config", return_value=self.config),
+            patch("snugpy_build.cli.package_cell", return_value=metadata),
+        ):
+            return cli_main(argv)
+
+    def test_selected_failure_returns_nonzero(self) -> None:
+        metadata = self._metadata(
+            {"headless": "pass", "headed": "fail", "nano": "pass"}
+        )
+        argv = [
+            "package",
+            "3.14",
+            "baseline",
+            "linux-x86_64",
+            "--distribution",
+            "headless",
+            "--distribution",
+            "headed",
+        ]
+        self.assertEqual(self._run(argv, metadata), 1)
+
+    def test_unselected_failure_does_not_fail_targeted_rebuild(self) -> None:
+        metadata = self._metadata(
+            {"headless": "pass", "headed": "fail", "nano": "pass"}
+        )
+        argv = [
+            "package",
+            "3.14",
+            "baseline",
+            "linux-x86_64",
+            "--distribution",
+            "headless",
+        ]
+        self.assertEqual(self._run(argv, metadata), 0)
+
+    def test_all_selected_variants_must_pass(self) -> None:
+        statuses = {
+            name: "pass"
+            for name in (
+                "headless",
+                "headed",
+                "test",
+                "micro",
+                "nano",
+                "runtime",
+                "runtime-nano",
+            )
+        }
+        statuses["test"] = "fail"
+        argv = ["package", "3.14", "baseline", "linux-x86_64"]
+        self.assertEqual(self._run(argv, self._metadata(statuses)), 1)
 
 
 class AccountingTests(unittest.TestCase):

@@ -56,10 +56,10 @@ ldflags = ""
 experimental = true
 
 [profiles.lean]
-description = "Clang -Oz with docstrings removed and unused sections discarded"
+description = "Clang -Oz with unused sections discarded"
 cc = "clang"
 cxx = "clang++"
-configure = ["--enable-shared", "--with-ensurepip=install", "--without-doc-strings"]
+configure = ["--enable-shared", "--with-ensurepip=install"]
 cflags = "-Oz -ffunction-sections -fdata-sections -fno-asynchronous-unwind-tables -fno-ident"
 cppflags = ""
 cxxflags = ""

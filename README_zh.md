@@ -267,7 +267,7 @@ include 和库路径。这样 `baseline` 和体积 profile 才可比较。
 | `lto` | GCC `-Os` | `--with-lto`，共享 libpython | 体积加链接时优化 |
 | `static` | GCC `-Os` | `--disable-shared` | 静态链接 libpython；不是完全静态的系统二进制 |
 | `clang-oz` | Clang `-Oz` | 共享 libpython | 激进体积实验 |
-| `lean` | Clang `-Oz` | 共享 libpython、`--without-doc-strings`、`--gc-sections` | 最小共享实验；删除 C 文档字符串和 unwind 表 |
+| `lean` | Clang `-Oz` | 共享 libpython、`--gc-sections` | 最小共享实验；section GC，去除异步 unwind 表 |
 | `static-lean` | Clang `-Oz` | `--disable-shared`、`--without-doc-strings`、非 PIE、安全 LLD ICF、Debian 12 系统库 | 最小部署核心；非 PIE 链接、隐藏符号、无 unwind 表、section GC |
 
 `static-lean` 以非 PIE 可执行文件链接解释器。这会删除动态重定位并缩小核心，但会关闭解释器
