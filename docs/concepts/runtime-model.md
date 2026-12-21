@@ -30,7 +30,7 @@ profile 和发行变体回答不同问题。profile 决定解释器如何编译�
 | `lto` | GCC `-Os` | `--with-lto`，共享 libpython | 体积加链接时优化 |
 | `static` | GCC `-Os` | `--disable-shared` | 静态 libpython 链接；不是完全静态的系统二进制 |
 | `clang-oz` | Clang `-Oz` | 共享 libpython | Clang 体积实验 |
-| `lean` | Clang `-Oz` | `--without-doc-strings`、`--gc-sections` | 共享体积实验；当前配置导致 torch 导入失败 |
+| `lean` | Clang `-Oz` | `--gc-sections` | 共享体积实验；当前 `main` 已恢复 docstring |
 | `static-lean` | Clang `-Oz` | 静态 libpython、`--without-doc-strings`、非 PIE、安全 ICF、Debian 12 库 | 发布部署核心 |
 | `macos-static` | Clang `-Os` | 静态 libpython，环境库 | macOS 原生 CI |
 | `windows-release` | MSVC | `PCbuild` Release、`PC/layout` | Windows 原生 CI |
@@ -42,6 +42,9 @@ profile 和发行变体回答不同问题。profile 决定解释器如何编译�
 `static-lean` 是非 PIE 可执行文件，容器或 VM 必须构成安全边界。它链接 Debian
 12 系统库，而不是 conda-forge 库。`static` 把 libpython 链接进可执行文件，但
 仍动态使用系统库。
+
+`lean` 已不再传 `--without-doc-strings`；`static-lean` 仍传。修复后 `lean` 的
+torch 证据来自隔离重建。参见 [H100 上的 PyTorch](../guides/torch-h100.md)。
 
 ## 发行过滤
 

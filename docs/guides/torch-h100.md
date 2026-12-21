@@ -26,9 +26,10 @@ GPU 与其他工作共享。日志中的计时受争用影响，本文不作为�
 | `size` | 隔离 venv | 通过，exit 0 | 相同检查 |
 | `static` | 基础前缀加 `/tmp` 包覆盖 | 通过，exit 0 | 4096x4096 matmul、backward、SGD step |
 | `static` | 隔离 venv | 通过，exit 0 | 相同检查 |
-| `lean`（当前配置） | 基础前缀和 venv | **失败** | `import torch` 在 `torch/distributed/rpc/api.py` 断言失败 |
+| `lean`（审计 commit `baaaf0c`） | 基础前缀和 venv | **失败** | `import torch` 在 `torch/distributed/rpc/api.py` 断言失败 |
 | `lean` 恢复 docstring 的隔离重建 | 基础前缀和 venv | 通过，exit 0 | matmul 和 backward 匹配 CPU 参考；SGD 更新参数 |
-| `static-lean` | 任意 | **未测试** | 当前配置同样设置 `--without-doc-strings` |
+| `lean`（当前本地 `main`） | 任意 | **未重跑** | 合入配置与隔离修复一致；H100 证据来自隔离重建 |
+| `static-lean` | 任意 | **未测试** | 当前配置仍设置 `--without-doc-strings` |
 
 `size` 的三个上下文都报告 `matmul_finite=true` 和 `optimizer_step_ok=true`。
 `nvidia-smi` 采样确认测试进程在分配的 GPU 上。
@@ -40,9 +41,9 @@ GPU 与其他工作共享。日志中的计时受争用影响，本文不作为�
 
 ## `lean` 失败和候选修复
 
-当前 `lean` profile 向 CPython configure 传入 `--without-doc-strings`。生成
-的解释器以 `WITH_DOC_STRINGS=0` 编译 Python 代码，包括导入时的 torch 模块。
-Torch 2.11 的 RPC 模块需要方法 docstring：
+审计 commit 上的 `lean` profile 向 CPython configure 传入
+`--without-doc-strings`。生成的解释器以 `WITH_DOC_STRINGS=0` 编译 Python
+代码，包括导入时的 torch 模块。Torch 2.11 的 RPC 模块需要方法 docstring：
 
 ```text
 File ".../torch/distributed/rpc/api.py", line 533, in <module>
@@ -67,9 +68,12 @@ A/B 对照使用保留 docstring 的 `baseline` 解释器，同一 torch 栈导�
 均通过。前向和反向结果匹配 CPU 参考（`allclose_cpu=true`），SGD 步骤改变了
 参数。`headless` 和 `nano` 打包烟测也通过。
 
-该修复只存在于 `rbh101` 的隔离 worktree 中，撰写本文时尚未合入
-`configs/profiles.toml`。`static-lean` 同样设置 `--without-doc-strings`；
-在该 profile 上测试前，torch 兼容性视为未验证。
+相同修改已进入本地 `main` 工作树：`lean` 不再传 `--without-doc-strings`
+（commit `ef3aae6`，merge 为 `47cbfff`）。撰写本文时，这些 commit 领先于
+`origin/main`。H100 结果仍是 `baaaf0c` 上的隔离重建，不是合入后的 CI 运行。
+
+`static-lean` 仍设置 `--without-doc-strings`；在该 profile 上测试前，torch
+兼容性视为未验证。
 
 ## 同一实验的体积测量
 

@@ -61,21 +61,17 @@ tar -xJf dist/snugpy-0.1.0-cpython3.14.9-linux-x86_64-static-lean-runtime-nano.t
 ./scripts/check-abi.sh out/v3.14.9/linux-x86_64/static-lean
 ```
 
-## 已知元数据失败模式
+## 单变体烟测失败
 
-在测试的代码上，`package()` 只在选中变体循环完成后才写 `package.json`。
-`_smoke_extracted()` 在变体失败时抛异常，因此 `headed` 失败会中止运行，已
-通过变体的元数据也会丢失。`rbh101` 因未构建 `_tkinter` 发生了这种情况。
+当前本地 `main` 工作树已包含远端审计的打包修复（commit `ef3aae6`，merge 为
+`47cbfff`）。`package()` 现在会捕获变体烟测失败，记录带错误信息的
+`status="fail"`，保留归档，并继续处理其余变体。`package.json` 会写入
+`failures` 列表；所选变体有失败时 CLI 返回 1。只选择通过的变体做定向重建时
+返回 0。
 
-远端审计测试了记录各变体状态并继续执行的隔离修复，但未合入。合入前，请显式
-选择通过的变体：
-
-```bash
-./scripts/package.sh 3.14 size linux-x86_64 \
-  --distribution headless --distribution nano
-```
-
-归档自身在烟测通过时仍然有效。缺失的是汇总元数据。
+在审计 commit `baaaf0c` 上，`headed` 烟测失败会中止循环，已通过变体的元数据
+也会丢失。因此远端报告建议显式选择通过的变体。该办法对定向构建仍然有效，但
+已不是保留元数据的必要条件。
 
 ## 发布工作流
 

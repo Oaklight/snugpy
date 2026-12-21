@@ -68,7 +68,7 @@ python -m snugpy_build.cli measure 3.14 static-lean linux-x86_64 --skip-perf
 | `lto` | GCC `-Os`、`--with-lto` | 体积加 LTO |
 | `static` | GCC `-Os`，静态 libpython | 静态 libpython 实验 |
 | `clang-oz` | Clang `-Oz`，共享 libpython | Clang 体积实验 |
-| `lean` | Clang `-Oz`，无 docstring，section GC | 共享体积实验；当前配置不兼容 torch |
+| `lean` | Clang `-Oz`，section GC | 共享体积实验；当前 `main` 已恢复 docstring |
 | `static-lean` | Clang `-Oz`，静态 libpython，非 PIE，安全 ICF，Debian 12 | 发布部署 profile |
 | `macos-static` | Clang `-Os`，静态 libpython | macOS 原生 CI |
 | `windows-release` | MSVC `PCbuild` | Windows 原生 CI |
@@ -80,7 +80,8 @@ python -m snugpy_build.cli measure 3.14 static-lean linux-x86_64 --skip-perf
 make matrix
 ```
 
-矩阵命令不会因无关失败而停止。使用前检查每个单元的结果。
+矩阵命令不会因无关失败而停止。它把构建任务数上限设为 32。使用前检查每个
+单元的结果。
 
 ## 原生目标
 

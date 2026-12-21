@@ -167,8 +167,8 @@ zensical build
 
 - `metrics.py` 的核心统计漏掉 `libpython3.14.so.1.0`。修改已发布的核心数字
   或 Pareto 报告前，先加测试并修复。
-- `package.py` 只在所有选中变体完成后才写元数据。`headed` 烟测失败可能丢弃
-  成功变体的元数据。修复时应记录每个变体的状态，并增加回归测试。
+- 审计 commit 的 `package.py` 只在所有选中变体完成后才写元数据。本地 `main`
+  工作树现在记录各变体状态，并有回归测试。修复发布时保持文档和实现同步。
 - conda lock 仅限 Linux x86-64。不要暗示 macOS 或 Windows 原生构建使用它。
 - `results/` 是快照。发布新声明前，用真实矩阵刷新。
 - `metrics.py` 把 `extension_inventory_diff` 写为 null。当前没有标准库清单

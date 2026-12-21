@@ -53,9 +53,10 @@ macOS 归档目前按绝对路径链接 Homebrew 库。在加入依赖打包前�
 
 删除文件不改变 ABI，但可能破坏依赖这些文件的包：
 
-- `lean` 和 `static-lean` 设置 `--without-doc-strings`。当前 `lean` 构建上
-  Torch 2.11 导入失败，因为 `torch.distributed.rpc` 断言 docstring 存在。
-  恢复 docstring 的 `lean` 构建通过了同一检查。参见
+- `static-lean` 设置 `--without-doc-strings`。Torch 2.11 在这类构建上导入
+  失败，因为 `torch.distributed.rpc` 断言 docstring 存在。被审计的 `lean`
+  构建也有该选项并失败。恢复 docstring 的 `lean` 构建通过了同一检查，该配置
+  已进入本地 `main` 工作树。参见
   [H100 上的 PyTorch](../guides/torch-h100.md)。
 - `runtime-nano` 移除预编译字节码。包仍能导入，但首次导入会编译源文件。
 - `runtime` 和 `runtime-nano` 保留 `site-packages`，镜像构建时安装的原生包会
@@ -84,5 +85,5 @@ macOS 归档目前按绝对路径链接 Homebrew 库。在加入依赖打包前�
 - Windows 产物不是安装器。
 - `runtime` 和 `runtime-nano` 不包含 pip 或 `ensurepip`。
 - `runtime-nano` 首次导入时编译模块。
-- 当前 `lean` 和 `static-lean` 配置移除 docstring；torch 兼容性只在隔离修复
-  的 `lean` 构建上验证。
+- `static-lean` 移除 docstring；该 profile 的 torch 兼容性未验证。修复后
+  `lean` 的 torch 结果来自隔离重建。

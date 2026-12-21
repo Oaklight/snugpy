@@ -69,6 +69,6 @@ snugpy-0.1.0-cpython3.14.9-linux-x86_64-static-lean-runtime-nano.tar.xz
   --distribution headless --distribution runtime-nano
 ```
 
-每个归档都会解压并做烟测。在因未构建 `_tkinter` 而无法通过 `headed` 的宿主
-上，全变体运行可能在写入 `package.json` 前中止。请显式选择通过的变体。参见
+每个归档都会解压并做烟测。当前本地 `main` 工作树会把失败变体记录到
+`package.json`，并继续处理其余变体。所选变体失败时 CLI 返回 1。参见
 [打包产物](../guides/package.md)。

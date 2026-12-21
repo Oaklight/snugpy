@@ -165,9 +165,9 @@ IMAGE_DOCKERFILE=docker/runtime-scratch.Dockerfile \
   `e02d9ac21cebda6e46435369744a92c65cc7cd8669697694122cf97ffacd1e53`。
 - 暂存树和压缩器相同时，归档字节确定。压缩器版本不同可能改变字节。
 - conda lock 仅限 Linux x86-64。macOS 和 Windows 原生构建使用各自平台工具链。
-- `package.json` 在所有选中变体完成后才写入。在 `headed` 烟测失败的宿主上，
-  全变体运行可能在写元数据前中止。用重复的 `--distribution` 显式构建通过的
-  变体。
+- 审计 commit 上，变体烟测失败会在写入 `package.json` 前中止打包。本地
+  `main` 工作树现在记录各变体状态，并写入带 `failures` 列表的元数据。所选
+  变体失败时 CLI 返回 1。
 - 远端 GPU 结果是共享 GPU 上的兼容性检查，不是基准数据。
 
 参见[验证证据](../reference/verification.md)了解远端检查和日志。

@@ -46,9 +46,10 @@ ABI 是 CPython 3.14 ABI，wheel 使用 `cp314` 标签。
 ## SnugPy 支持 PyTorch 吗？
 
 `size` 和 `static` profile 在 `rbh101` 上通过了真实 PyTorch 2.11.0+cu128
-H100 matmul、backward 和优化器检查。当前 `lean` 因移除 docstring 而在
-`import torch` 失败；隔离修复已通过但未合入。`static-lean` 的 torch 未测试。
-参见 [H100 上的 PyTorch](../guides/torch-h100.md)。
+H100 matmul、backward 和优化器检查。被审计的 `lean` 构建因移除 docstring 而
+在 `import torch` 失败。恢复 docstring 的隔离重建通过，该配置已进入本地
+`main` 工作树。`static-lean` 仍移除 docstring，其 torch 支持未测试。参见
+[H100 上的 PyTorch](../guides/torch-h100.md)。
 
 ## 启用了 CPython JIT 吗？
 
@@ -68,17 +69,12 @@ libpython 为 25,910,656 字节（未 strip），strip 后 4,949,952 字节。�
 因缺少 ndbm 头文件而缺失。这些失败影响该宿主上的所有 profile。`headless`
 按设计排除 Tk，并通过自己的烟测。
 
-## 为什么打包失败后没有 `package.json`？
+## 为什么打包失败后曾经没有 `package.json`？
 
-当前打包器只在所有选中变体完成后才写元数据。`headed` 烟测失败会中止循环。
-请显式选择通过的变体：
-
-```bash
-./scripts/package.sh 3.14 size linux-x86_64 \
-  --distribution headless --distribution nano
-```
-
-审计宿主上有隔离修复，但未合入。参见[打包产物](../guides/package.md)。
+在审计 commit 上，打包器只在所有选中变体完成后才写元数据，因此 `headed`
+烟测失败会丢弃成功变体的元数据。本地 `main` 工作树现在记录每个变体的状态，
+写入带 `failures` 列表的 `package.json`，并在所选变体失败时返回 1。参见
+[打包产物](../guides/package.md)。
 
 ## macOS 和 Windows 产物受支持吗？
 

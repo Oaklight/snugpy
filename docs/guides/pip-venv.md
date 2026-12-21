@@ -81,4 +81,4 @@ scratch 镜像已经设置了这个变量。
 
 PyTorch 不是任何发行变体的一部分。H100 实验把 `torch-2.11.0+cu128` cp314
 wheel 安装到 `headless` 风格前缀和 venv 中。结果，包括 `lean` 的 docstring
-失败和未合入的修复，见 [H100 上的 PyTorch](torch-h100.md)。
+失败和已进入本地 `main` 工作树的修复，见 [H100 上的 PyTorch](torch-h100.md)。

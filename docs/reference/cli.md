@@ -36,6 +36,7 @@ snugpy deps --target linux-x86_64
 门禁失败时 `test` 返回非零状态。完整模式下，单元不 eligible 也返回非零。
 
 省略 `--distribution` 时，`package` 构建全部七个变体。重复该参数可选择多个。
+失败变体保留归档和元数据；所选变体有失败时命令返回非零。
 
 ## Make 目标
 

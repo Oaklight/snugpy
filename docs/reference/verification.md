@@ -31,9 +31,9 @@ version 3.14 / target linux-x86_64 / profile static-lean / status approved
 
 - `python3 -m unittest discover -s tests -v`：59 个测试，`OK`，exit 0。
 
-单元测试断言 profile 参数，包括 `lean` 和 `static-lean` 的
-`--without-doc-strings`、发布选择、发行排除规则、确定性归档和路径穿越拒绝。
-单元测试不构建 CPython。
+单元测试断言 profile 参数，包括 `static-lean` 有、`lean` 没有
+`--without-doc-strings`、发布选择、发行排除规则、确定性归档、单变体打包失败
+和路径穿越拒绝。单元测试不构建 CPython。
 
 ## 远端宿主 `rbh101`
 
@@ -84,13 +84,14 @@ H100 NVL。
 
 ### `lean` profile
 
-环境：Clang `-Oz`，共享 libpython，`--without-doc-strings`。
+审计 commit `baaaf0c` 上的环境：Clang `-Oz`，共享 libpython，
+`--without-doc-strings`。当前本地 `main` 的 `lean` 已不再传该选项。
 
 - 核心运行时检查通过：SSL、ctypes、SQLite、ensurepip、pip/venv 和原生 C ABI。
 - PyTorch 在基础前缀和 venv 中导入失败，因为 torch 需要 docstring。
   `python -O` 无效。
 - 移除 `--without-doc-strings` 的隔离重建在两种上下文中通过同一 torch 检查。
-  该修改未合入。
+  相同修改已进入本地 `main` 工作树。
 - 原始和修复构建的 `headless`、`nano` 打包烟测均通过。
 
 ### 宿主级失败
@@ -105,10 +106,13 @@ X11 头文件，gdbm 包缺少 ndbm 兼容头文件。
 
 ### 打包元数据问题
 
-测试 commit 上的 `package.py` 只在所有选中变体成功后才写 `package.json`。
+审计 commit 上的 `package.py` 只在所有选中变体成功后才写 `package.json`。
 `headed` 烟测失败会中止循环，成功变体的元数据也会丢失。隔离修复记录了每个
-变体的状态并继续执行，但未合入。文档给出的临时办法是用重复的
-`--distribution` 只传通过的变体。
+变体的状态并继续执行。
+
+本地 `main` 工作树已包含该修复（commit `ef3aae6`，merge 为 `47cbfff`）：
+失败变体保留归档，`package.json` 记录 `failures` 列表，只有所选变体失败时
+CLI 才返回 1。撰写本文时，这些 commit 领先于 `origin/main`。
 
 ## 远端日志
 

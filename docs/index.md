@@ -64,8 +64,9 @@ SnugPy 是围绕 CPython 的构建、验证、打包和测量系统。解释器�
 - 发布：`static-lean` 在记录的 benchmark 运行中通过完整 CPython 3.14.9 回归
   和 `zerodep` 门禁。
 - 实验：真实 PyTorch 2.11.0+cu128 在 `rbh101` 上用 `size` 和 `static`
-  profile 于 H100 运行。当前 `lean` 因移除 docstring 导致 torch 导入失败；
-  隔离修复已通过但未合入。`static-lean` 的 torch 未测试。
+  profile 于 H100 运行。被审计的 `lean` 构建因移除 docstring 导致 torch 导入
+  失败；恢复 docstring 的隔离重建通过。该 `lean` 修复已进入本地 `main`
+  工作树。`static-lean` 仍移除 docstring，其 torch 支持未测试。
 - 进行中：CPython 实验性 JIT 未在任何 SnugPy profile 中启用。
 
 准确范围和日志见[验证证据](reference/verification.md)。
