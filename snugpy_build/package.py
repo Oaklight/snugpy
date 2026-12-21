@@ -329,7 +329,9 @@ def package(spec: BuildSpec, *, only: Sequence[str] | None = None) -> dict[str, 
         only: Distribution names to build. None builds every configured variant.
 
     Returns:
-        The package metadata written to ``package.json``.
+        The package metadata written to ``package.json``. A variant whose
+        smoke test fails keeps its archive and records ``status="fail"`` with
+        the error; the remaining variants are still packaged.
     """
 
     paths = BuildPaths(spec)
@@ -383,6 +385,7 @@ def package(spec: BuildSpec, *, only: Sequence[str] | None = None) -> dict[str, 
                 f"stripped {strip['files']} {strip['format']} files: "
                 f"{strip['bytes_saved']} bytes saved"
             )
+        failed: list[str] = []
         for variant in selected:
             archive = paths.package_archive_for(variant.name)
             arc_root = f"{base_root}-{variant.name}"
@@ -390,12 +393,24 @@ def package(spec: BuildSpec, *, only: Sequence[str] | None = None) -> dict[str, 
             installed_bytes = _tree_bytes(staging, exclude)
             _build_archive(staging, archive, arc_root, exclude=exclude)
             digest = sha256_file(archive)
-            smoke = _smoke_extracted(
-                archive,
-                spec.version.version,
-                spec.profile.cc,
-                imports=variant.smoke_imports,
-            )
+            try:
+                smoke = _smoke_extracted(
+                    archive,
+                    spec.version.version,
+                    spec.profile.cc,
+                    imports=variant.smoke_imports,
+                )
+            except PackageError as error:
+                # A variant smoke failure must not discard archives that were
+                # already built. Keep the failure in metadata and continue.
+                smoke = {
+                    "runtime_root": None,
+                    "python": None,
+                    "imports": list(variant.smoke_imports),
+                    "status": "fail",
+                    "error": str(error),
+                }
+                log(f"error: {variant.name} smoke test failed: {error}")
             variants[variant.name] = {
                 "description": variant.description,
                 "archive": str(archive),
@@ -409,10 +424,15 @@ def package(spec: BuildSpec, *, only: Sequence[str] | None = None) -> dict[str, 
                 "smoke": smoke,
                 "status": smoke["status"],
             }
+            if smoke["status"] != "pass":
+                failed.append(variant.name)
             log(
                 f"packaged {variant.name}: {installed_bytes} installed bytes, "
-                f"{archive.stat().st_size} archive bytes"
+                f"{archive.stat().st_size} archive bytes, "
+                f"smoke={smoke['status']}"
             )
+        if failed:
+            log(f"warning: smoke test failed for variants: {', '.join(failed)}")
     default_name = distributions.default
     default = variants.get(default_name)
     metadata: dict[str, Any] = {
@@ -426,6 +446,14 @@ def package(spec: BuildSpec, *, only: Sequence[str] | None = None) -> dict[str, 
         "strip": strip,
         "licenses": license_files,
         "variants": variants,
+        "failures": [
+            {
+                "distribution": name,
+                "error": str(info.get("smoke", {}).get("error", "")),
+            }
+            for name, info in variants.items()
+            if info.get("status") != "pass"
+        ],
         "created_at": utc_now(),
     }
     if default is not None:

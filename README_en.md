@@ -298,7 +298,7 @@ Regenerate the lock after an intentional environment change:
 | `lto` | GCC `-Os` | `--with-lto`, shared libpython | Size plus link-time optimization |
 | `static` | GCC `-Os` | `--disable-shared` | Static libpython linkage; not a fully static system binary |
 | `clang-oz` | Clang `-Oz` | shared libpython | Aggressive size experiment |
-| `lean` | Clang `-Oz` | shared libpython, `--without-doc-strings`, `--gc-sections` | Smallest shared experiment; removes C docstrings and unwind tables |
+| `lean` | Clang `-Oz` | shared libpython, `--gc-sections` | Smallest shared experiment; section GC and no asynchronous unwind tables |
 | `static-lean` | Clang `-Oz` | `--disable-shared`, `--without-doc-strings`, non-PIE, safe LLD ICF, Debian 12 system libraries | Smallest deployment core; non-PIE link, hidden symbols, no unwind tables, section GC |
 
 `static-lean` links the interpreter as a non-PIE executable. This removes

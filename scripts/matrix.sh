@@ -47,12 +47,17 @@ EOF
 	esac
 done
 
+jobs="$(nproc)"
+if ((jobs > 32)); then
+	jobs=32
+fi
+
 status=0
 "${ROOT_DIR}/scripts/fetch.sh" "${VERSION}" --zerodep || exit 1
 
 for profile in "${PROFILES[@]}"; do
 	echo "=== ${VERSION} ${profile} ${TARGET} ==="
-	if ! "${ROOT_DIR}/scripts/build.sh" "${VERSION}" "${profile}" "${TARGET}" --jobs "$(nproc)"; then
+	if ! "${ROOT_DIR}/scripts/build.sh" "${VERSION}" "${profile}" "${TARGET}" --jobs "${jobs}"; then
 		status=1
 		continue
 	fi

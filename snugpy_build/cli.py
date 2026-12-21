@@ -89,7 +89,21 @@ def _cmd_measure(config: Config, args: argparse.Namespace) -> int:
 
 def _cmd_package(config: Config, args: argparse.Namespace) -> int:
     spec = config.resolve(args.version, args.profile, args.target)
-    package_cell(spec, only=args.distribution)
+    metadata = package_cell(spec, only=args.distribution)
+    distributions = load_distributions(config.root)
+    selected = (
+        list(dict.fromkeys(args.distribution))
+        if args.distribution
+        else [variant.name for variant in distributions.variants]
+    )
+    failed = [
+        name
+        for name in selected
+        if metadata.get("variants", {}).get(name, {}).get("status") != "pass"
+    ]
+    if failed:
+        log(f"package smoke failed for: {', '.join(failed)}")
+        return 1
     return 0
 
 
