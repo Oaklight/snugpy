@@ -4,13 +4,14 @@
 
 `scripts/package.sh` copies the install prefix once, strips debug symbols from
 ELF binaries and archives in the staging tree, and writes one deterministic
-`tar.xz` archive per distribution. The original prefix under `out/` keeps its
-symbols for debugging.
+`tar.xz` archive per selected distribution. The original prefix under `out/`
+keeps its symbols for debugging.
 
 ```bash
 ./scripts/package.sh 3.14 static-lean linux-x86_64
 ```
 
+Without `--distribution`, the command packages all seven configured variants.
 Select one distribution while iterating:
 
 ```bash
@@ -18,7 +19,12 @@ Select one distribution while iterating:
   --distribution runtime-nano
 ```
 
-Repeat `--distribution` to select several variants.
+Repeat `--distribution` to select several variants. The CLI equivalent is:
+
+```bash
+python -m snugpy_build.cli package 3.14 static-lean linux-x86_64 \
+  --distribution headless --distribution runtime-nano
+```
 
 ## Archive naming
 
@@ -39,8 +45,10 @@ present.
 ## Determinism
 
 The archive stores normalized ownership, permissions, and timestamps. The same
-staging tree produces the same archive bytes when the compressor version is the
-same. The package metadata records the archive size and SHA-256 digest.
+staging tree produces the same archive bytes when the compressor version is
+the same. The package metadata records the archive size and SHA-256 digest.
+The remote `static` headless archive matched the main `dist` archive
+(`1e41986e…c941b`), which is a cross-host check for that artifact.
 
 ## Verify an archive
 
@@ -58,6 +66,25 @@ target:
 ```bash
 ./scripts/check-abi.sh out/v3.14.9/linux-x86_64/static-lean
 ```
+
+## Known metadata failure mode
+
+On the tested code, `package()` writes `package.json` only after the selected
+variant loop finishes. `_smoke_extracted()` raises on a failed variant, so a
+`headed` failure aborts the run and discards metadata for variants that already
+passed. This happened on `rbh101`, where `_tkinter` was not built.
+
+The remote audits tested isolated fixes that record per-variant status and
+continue. Those fixes are not merged. Until they are, select passing variants
+explicitly:
+
+```bash
+./scripts/package.sh 3.14 size linux-x86_64 \
+  --distribution headless --distribution nano
+```
+
+The archives themselves are still valid when their own smoke passes. The
+missing file is the aggregate metadata.
 
 ## Release workflow
 

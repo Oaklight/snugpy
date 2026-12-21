@@ -69,18 +69,27 @@ nav:
       - Quick Start: getting-started/quickstart.md
       - Choose a Distribution: getting-started/distributions.md
   - Concepts:
+      - Architecture: concepts/architecture.md
       - Runtime Model: concepts/runtime-model.md
       - Compatibility: concepts/compatibility.md
+      - Security and Sandbox Limits: concepts/security.md
   - Guides:
       - Build from Source: guides/build.md
       - Package Artifacts: guides/package.md
+      - pip and venv: guides/pip-venv.md
       - Docker and Sandboxes: guides/docker.md
       - Conda: guides/conda.md
+      - PyTorch on H100 (Experimental): guides/torch-h100.md
+      - JIT Experiment (Ongoing): guides/jit.md
+      - Benchmarks and Reproducibility: guides/benchmarks.md
   - Reference:
+      - CLI and Make Targets: reference/cli.md
       - Version Matrix: reference/version-matrix.md
       - Runtime Libraries: reference/runtime-libraries.md
-      - CLI and Make Targets: reference/cli.md
+      - Verification Evidence: reference/verification.md
+      - FAQ: reference/faq.md
   - Project:
+      - Developer Guide: project/developer.md
       - Versioning: project/versioning.md
       - Changelog: project/changelog.md
       - License: project/license.md

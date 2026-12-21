@@ -1,28 +1,26 @@
 # Version and distribution matrix
 
-This page is the consolidated inventory of everything SnugPy currently builds.
-It covers one pinned CPython version and five native target definitions; only
+This page is the consolidated inventory of what SnugPy builds. It covers one
+pinned CPython version and five native target definitions; only
 `linux-x86_64` is release-approved. A new CPython minor version is a separate
 build matrix, not a configuration switch.
 
-Snapshot source:
+Snapshot sources:
 
-- Other profile metrics: CI run `45948508874` on `main`, commit `39329e3`
+- Other profile metrics: CI run `45948508874` on `main`, commit `39329e3`.
 - `static-lean` metrics, image sizes, and release gate: benchmark run
-  `46067091932`, commit `9e6fc6b`
-- Native platform builds: workflow run `46144504007`, commit `b8e2d8f`
-- CPython `3.14.9`
-- Release target `linux-x86_64`
-- Native build targets: `linux-arm64`, `macos-arm64`, `macos-x86_64`,
-  `windows-x86_64`
-- Profiles: nine
-- Distributions: seven per profile
+  `46067091932`, commit `9e6fc6b`.
+- Native platform builds: workflow run `46144504007`, commit `b8e2d8f`.
+- Checked-in `results/report.md`: generated 2026-11-28.
+
+The checked-in results are a snapshot, not a live measurement. The remote
+`rbh101` audits on 2026-12-19 provide additional, separately scoped evidence.
 
 ## Supported Python versions
 
 | Python | Role | Status |
 | --- | --- | --- |
-| 3.10 | Planned distribution target; minimum for the SnugPy tooling and pinned `zerodep` | Planned |
+| 3.10 | Minimum for the SnugPy tooling and pinned zerodep; planned distribution target | Planned |
 | 3.11 | Planned distribution target | Planned |
 | 3.12 | Toolchain interpreter today; planned distribution target | Planned |
 | 3.13 | Planned distribution target | Planned |
@@ -44,41 +42,55 @@ decision.
 | `macos-x86_64` | `macos-15-intel` | CI-built and smoke-tested; release approval pending |
 | `windows-x86_64` | `windows-2025` | CI-built and smoke-tested; release approval pending |
 
-Linux `static-lean` is built inside `debian:bookworm`; Linux ARM64 uses the same
-container on an ARM64 runner. macOS uses native Clang and Homebrew dependencies;
-its archives still reference Homebrew dylibs by absolute path. Windows uses
-CPython `PCbuild` and `PC/layout` with MSVC and ships a `tar.xz` layout rather
-than an installer. Docker is used only for Linux.
+Linux `static-lean` is built inside `debian:bookworm`; Linux ARM64 uses the
+same container on an ARM64 runner. macOS uses native Clang and Homebrew
+dependencies; its archives still reference Homebrew dylibs by absolute path.
+Windows uses CPython `PCbuild` and `PC/layout` with MSVC and ships a `tar.xz`
+layout rather than an installer. Docker is used only for Linux.
 
 ## Build profiles
 
-Core bytes cover the executable and `libpython` when present. Installed and
-archive bytes use the default `headless` distribution. Startup is the median
-warm-cache `python -c pass` time. RSS is the peak for the same command.
+Installed and archive bytes use the default `headless` distribution. Startup
+is the median warm-cache `python -c pass` time. RSS is the peak for the same
+command.
 
-| Profile | Core stripped | Core vs baseline | Headless installed | Headless archive | Startup | RSS |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `baseline` | 6,384,032 | +0.00% | 71,938,414 | 12,364,144 | 9.273 ms | 10,280 KiB |
-| `size` | 5,090,400 | -20.26% | 69,929,173 | 11,752,804 | 9.609 ms | 9,060 KiB |
-| `lto` | 4,968,224 | -22.18% | 69,716,861 | 11,721,212 | 10.716 ms | 8,872 KiB |
-| `static` | 5,009,472 | -21.53% | 69,850,724 | 11,743,108 | 9.944 ms | 8,860 KiB |
-| `clang-oz` | 5,025,184 | -21.29% | 69,796,546 | 11,757,624 | 10.398 ms | 8,736 KiB |
-| `lean` | 4,223,984 | -33.84% | 68,408,095 | 11,453,428 | 10.325 ms | 8,344 KiB |
-| `static-lean` | 3,686,520 | -42.25% | 69,146,001 | 11,396,640 | 13.873 ms | 7,516 KiB |
+| Profile | Headless installed | Headless archive | Startup | RSS |
+| --- | ---: | ---: | ---: | ---: |
+| `baseline` | 71,938,414 | 12,364,144 | 9.273 ms | 10,280 KiB |
+| `size` | 69,929,173 | 11,752,804 | 9.609 ms | 9,060 KiB |
+| `lto` | 69,716,861 | 11,721,212 | 10.716 ms | 8,872 KiB |
+| `static` | 69,850,724 | 11,743,108 | 9.944 ms | 8,860 KiB |
+| `clang-oz` | 69,796,546 | 11,757,624 | 10.398 ms | 8,736 KiB |
+| `lean` | 68,408,095 | 11,453,428 | 10.325 ms | 8,344 KiB |
+| `static-lean` | 69,146,001 | 11,396,640 | 13.873 ms | 7,516 KiB |
 
-`static-lean` is the smallest profile. It is also the only profile linked
-against Debian 12 system libraries instead of the conda-forge toolchain
-libraries. It is a non-PIE executable, so container or VM isolation must be the
-security boundary.
-
-`static-lean` is release-eligible for 0.1.0. Benchmark run `46067091932` passed
-the full CPython regression suite and the `zerodep` tests with network access
-(`eligible: true`, no failures or skips). The other six profiles still run
-smoke tests only and remain experimental.
+`static-lean` is the only release-eligible profile. Benchmark run
+`46067091932` passed the full CPython regression suite and the `zerodep` tests
+with network access (`eligible: true`, no failures or skips). The other six
+profiles still run smoke tests only and remain experimental.
 
 Startup medians vary by several milliseconds between CI runs. Treat them as
-order-of-magnitude indicators, not a stable ranking. Core, installed, and
-archive sizes are stable across runs.
+order-of-magnitude indicators, not a stable ranking. Installed and archive
+sizes are stable across runs.
+
+### Core metric caveat
+
+The CI snapshot's `core` column is not shown here because it undercounts the
+runtime. `metrics.py` matches `libpython*.so` but not
+`libpython3.14.so.1.0`, and it includes the small `libpython3.so` linker
+shim. The resulting `core_stripped_bytes` is launcher plus shim. The report's
+Pareto frontier uses the same value.
+
+Verified remote corrections:
+
+| Profile | Interpreter + libpython, unstripped | Stripped | Scope |
+| --- | ---: | ---: | --- |
+| `size` | 25,910,656 | 4,949,952 | Launcher plus `libpython3.14.so.1.0` |
+| `lean` (original) | 20,081,296 | 4,209,856 | Same scope; stripped values from the headless tree |
+| `static` | 25,785,776 | 4,857,280 | Static-libpython executable |
+
+Do not compare these remote values directly with the CI table; they come from
+a different host and commit.
 
 ## Distribution variants
 
@@ -115,16 +127,14 @@ is close to 26 MiB. Investigate before using that cell as a baseline.
 `ensurepip`, headers, and build files.
 
 `runtime-nano` is the compact agent-sandbox target. It keeps `site-packages`,
-but removes `__pycache__` from both the standard library and installed packages.
-Imports compile on first use. Its installed tree is 31,758,881 bytes smaller
-than `runtime`. `nano` remains the smallest stdlib-only variant; its installed
-tree is 119 bytes smaller than `runtime-nano`.
+but removes `__pycache__` from both the standard library and installed
+packages. Imports compile on first use. Its installed tree is 31,758,881 bytes
+smaller than `runtime`. `nano` remains the smallest stdlib-only variant; its
+installed tree is 119 bytes smaller than `runtime-nano`.
 
 ## Runtime image footprint
 
-Measurements use `static-lean` on `linux-x86_64`. The three `runtime` images
-contain 49,003,968 installed bytes. The scratch `runtime-nano` image contains
-17,245,087 installed bytes.
+Measurements use `static-lean` on `linux-x86_64`.
 
 | Image | Distribution | Final bytes | MiB | Shell | Package manager |
 | --- | --- | ---: | ---: | --- | --- |
@@ -133,37 +143,15 @@ contain 49,003,968 installed bytes. The scratch `runtime-nano` image contains
 | Scratch | `runtime` | 65,259,602 | 62.24 | no | no |
 | Scratch | `runtime-nano` | 33,500,721 | 31.95 | no | no |
 
-Scratch `runtime` is 10,078,423 bytes smaller than distroless `runtime`, a
-13.4% reduction. Scratch `runtime-nano` is 41,837,304 bytes smaller than
-distroless `runtime`, a 55.5% reduction. It is 97,971,048 bytes smaller than
-the Debian slim `runtime` image, a 74.5% reduction.
-
-### Scratch root filesystem
-
-| Component | Bytes | MiB |
-| --- | ---: | ---: |
-| SnugPy `runtime` or `runtime-nano` installation | varies | varies |
-| Shared libraries, loader, CA certificates, tzdata, NSS, runtime files | 16,255,634 | 15.50 |
-| Final scratch image | installation + 16,255,634 | |
-
-The scratch root filesystem contains only:
-
-- `libc`, `libm`, `libmvec`, `libgcc_s`, and `libstdc++`
-- OpenSSL, SQLite, zlib, zstd, bz2, lzma, libffi, and libuuid
-- NSS resolver files and `/etc/nsswitch.conf`
-- the CA certificate bundle and OpenSSL configuration
-- full tzdata
-- `/etc/passwd`, `/etc/group`, `/tmp`, and `/home/nonroot`
-
-It has no shell, package manager, compiler, userland utilities, or distro
-metadata. It runs as UID 65532. HTTPS, DNS, SQLite writes, `ctypes`, the
-compression modules, time zones, numpy 2.5.5, and pandas 3.1.1 passed local
-verification.
+The scratch root filesystem contributes 16,255,634 bytes. It contains only
+`libc`, `libm`, `libmvec`, `libgcc_s`, `libstdc++`, the documented optional
+libraries, NSS files, CA certificates, tzdata, and minimal runtime
+directories. It runs as UID 65532.
 
 ## External libraries used by `static-lean`
 
-The interpreter core needs only `libc`, `libm`, and the dynamic loader. Optional
-extensions load these libraries by soname at runtime:
+The interpreter core needs only `libc`, `libm`, and the dynamic loader.
+Optional extensions load these libraries by soname:
 
 | SONAME | Bytes | Debian package | Loaded by |
 | --- | ---: | --- | --- |
@@ -178,23 +166,11 @@ extensions load these libraries by soname at runtime:
 | `libuuid.so.1` | 34,872 | `libuuid1` | `_uuid` |
 
 The optional libraries total 8,097,024 bytes. `libcrypto` is 59% of that total.
-See `runtime-libraries.md` for the ABI gate and the image strategy.
+See [Runtime libraries](runtime-libraries.md) for the ABI gate and image
+strategy.
 
 ## Reproduce
 
-```bash
-./scripts/fetch.sh 3.14 --zerodep
-./scripts/build.sh 3.14 static-lean linux-x86_64 --jobs "$(nproc)"
-./scripts/test.sh 3.14 static-lean linux-x86_64 --smoke
-./scripts/package.sh 3.14 static-lean linux-x86_64
-./scripts/measure.sh 3.14 static-lean linux-x86_64 --runs 5
-./scripts/check-abi.sh out/v3.14.9/linux-x86_64/static-lean
-./scripts/image-size.sh 3.14 static-lean linux-x86_64 \
-  debian:bookworm-slim runtime
-IMAGE_DOCKERFILE=docker/runtime-distroless.Dockerfile \
-  ./scripts/image-size.sh 3.14 static-lean linux-x86_64 \
-  gcr.io/distroless/cc-debian12:nonroot runtime
-IMAGE_DOCKERFILE=docker/runtime-scratch.Dockerfile \
-  ./scripts/image-size.sh 3.14 static-lean linux-x86_64 \
-  debian:bookworm-slim runtime-nano
-```
+See [Benchmarks and reproducibility](../guides/benchmarks.md) for the full
+command sequence, including the Debian 12 requirement for `static-lean` and
+the image measurement commands.

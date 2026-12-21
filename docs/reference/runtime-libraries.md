@@ -25,32 +25,28 @@ those libraries.
 
 ## Why the linker needs explicit flags
 
-conda-forge Clang ships a default configuration file that injects:
-
-- the conda sysroot
-- conda include directories
-- conda library directories
-- conda rpath entries
-
-Those defaults silently take precedence over Debian libraries. `static-lean`
-therefore uses:
+conda-forge Clang can inject its own sysroot, include directories, library
+directories, and rpath entries. `static-lean` therefore uses:
 
 ```text
---no-default-config --gcc-toolchain=/usr
+--gcc-toolchain=/usr
 ```
 
-`--no-default-config` disables the conda configuration file.
-`--gcc-toolchain=/usr` makes Clang use the Debian GCC startup files and
-libraries. The Debian container must install `gcc` and `libc6-dev`; without the
-system CRT objects, the compiler cannot link a test program.
+This makes Clang use the Debian GCC startup files and libraries. The Debian
+container must install `gcc` and `libc6-dev`; without the system CRT objects,
+the compiler cannot link a test program.
 
-The profile also replaces `pkg-config` with `/usr/bin/pkg-config` and sets
-`PKG_CONFIG_LIBDIR` to the Debian paths. The conda prefix is removed from
-`LIBRARY_PATH` and `LD_LIBRARY_PATH` for this profile.
+The profile also sets `PKG_CONFIG` to `/usr/bin/pkg-config`, points
+`PKG_CONFIG_PATH` and `PKG_CONFIG_LIBDIR` at the Debian pkg-config directories,
+adds the Debian library directories to `LDFLAGS`, removes `LIBRARY_PATH`, and
+filters conda prefixes out of `LD_LIBRARY_PATH`.
 
-The flag spelling matters. Clang accepts `--no-default-config`. The single-dash
-form `-no-default-config` fails with `unknown argument` and surfaces only as
-`C compiler cannot create executables`.
+The current `configs/profiles.toml` does not pass `--no-default-config`.
+Earlier CI snapshots do: `results/summary.csv` records that flag for the
+`static-lean` cell, and the changelog records a spelling fix for it. Treat the
+checked-in CI artifacts as output of the configuration recorded in
+`results/summary.csv`, not as proof that the current profile reproduces those
+exact bytes. Re-run the build before making a new release claim.
 
 ## ABI gate
 

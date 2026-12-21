@@ -18,25 +18,33 @@ distribution filter (remove files, keep a coherent runtime)
         +--> Docker image
 ```
 
-A profile and a distribution answer different questions. The profile decides how
-the interpreter is compiled. The distribution decides which installed files
-ship to users.
+A profile and a distribution answer different questions. The profile decides
+how the interpreter is compiled. The distribution decides which installed
+files ship to users.
 
 ## Build profiles
 
 | Profile | Compiler | Key configuration | Purpose |
 | --- | --- | --- | --- |
-| `baseline` | GCC | shared libpython | Reference build |
-| `size` | GCC `-Os` | shared libpython | Size-oriented code generation |
-| `lto` | GCC `-Os` | `--with-lto` | Size plus link-time optimization |
-| `static` | GCC `-Os` | `--disable-shared` | Static libpython linkage |
-| `clang-oz` | Clang `-Oz` | shared libpython | Aggressive size experiment |
-| `lean` | Clang `-Oz` | no C docstrings, section GC | Smallest shared experiment |
-| `static-lean` | Clang `-Oz` | no shared libpython, non-PIE, safe ICF, Debian 12 libraries | Release deployment core |
+| `baseline` | GCC | Shared libpython, upstream optimization | Reference build |
+| `size` | GCC `-Os` | Shared libpython | Size-oriented code generation |
+| `lto` | GCC `-Os` | `--with-lto`, shared libpython | Size plus link-time optimization |
+| `static` | GCC `-Os` | `--disable-shared` | Static libpython linkage; not a fully static system binary |
+| `clang-oz` | Clang `-Oz` | Shared libpython | Aggressive size experiment |
+| `lean` | Clang `-Oz` | `--without-doc-strings`, `--gc-sections` | Shared size experiment; currently breaks torch import |
+| `static-lean` | Clang `-Oz` | Static libpython, `--without-doc-strings`, non-PIE, safe ICF, Debian 12 libraries | Release deployment core |
+| `macos-static` | Clang `-Os` | Static libpython, environment libraries | Native macOS CI builds |
+| `windows-release` | MSVC | `PCbuild` Release, `PC/layout` | Native Windows CI builds |
 
-`static-lean` is the release profile for 0.1.0. It is a non-PIE executable, so
-container or VM isolation must be the security boundary. It links Debian 12
-system libraries instead of conda-forge libraries.
+`clang-oz`, `lean`, and `static-lean` are marked `experimental` in
+`configs/profiles.toml`. That flag is metadata; release approval is a separate
+decision in `configs/release-selection.toml`. Only `static-lean` on
+`linux-x86_64` is approved.
+
+`static-lean` is a non-PIE executable, so container or VM isolation must be the
+security boundary. It links Debian 12 system libraries instead of conda-forge
+libraries. `static` links libpython into the executable but still uses dynamic
+system libraries.
 
 ## Distribution filtering
 
@@ -56,6 +64,7 @@ A runtime archive contains a normal CPython prefix:
 ```text
 bin/python3.14
 lib/libpython3.14.so.1.0      # shared profiles only
+lib/libpython3.so             # linker name, not the runtime library
 lib/python3.14/
 lib/python3.14/site-packages/ # runtime variants keep this
 include/python3.14/           # headless/headed/test only
@@ -64,6 +73,18 @@ include/python3.14/           # headless/headed/test only
 `bin/python3.14` is the interpreter. `sys.prefix` points at the extracted
 directory. `sys.base_prefix` equals `sys.prefix` unless the interpreter runs
 inside a virtual environment.
+
+## Core size is not the launcher size
+
+The `core` metric in `metrics.json` is a launcher-plus-shim measurement. It
+misses `libpython3.14.so.1.0` because the file suffix is `.0`. Use installed
+and archive sizes for comparisons. For the remote `size` build, the actual
+interpreter plus libpython was 25,910,656 bytes unstripped and 4,949,952 bytes
+stripped. The `libpython3.so` shim was 15,368 bytes and is not loaded by
+`python3.14`.
+
+See [Benchmarks](../guides/benchmarks.md) for the full scope and the
+measurement bug.
 
 ## External libraries
 
@@ -75,8 +96,8 @@ libraries by soname:
 - SQLite for `_sqlite3`
 - zlib, zstd, bz2, lzma, libffi, and libuuid
 
-The runtime image must provide these libraries, or the archive must be used with
-the matching system libraries. The exact inventory and ABI gate are in
+The runtime image must provide these libraries, or the archive must be used
+with the matching system libraries. The exact inventory and ABI gate are in
 [Runtime libraries](../reference/runtime-libraries.md).
 
 ## Build workspace

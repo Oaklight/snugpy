@@ -15,8 +15,8 @@ SnugPy runtime images are published at
 
 `runtime` keeps preinstalled `site-packages` and precompiled bytecode.
 `runtime-nano` removes precompiled bytecode, so it starts smaller but compiles
-modules on first import. The scratch images run as UID 65532 and contain no
-shell or package manager.
+modules on first import. The scratch and distroless images run as UID 65532
+and contain no shell or package manager.
 
 ## Run
 
@@ -49,13 +49,14 @@ The installed Python tree determines the rest of the image size.
 ```
 
 Add `--push --latest` to publish. The script builds every image, runs the module
-and SQLite smoke test, and pushes only after the test passes.
+and SQLite smoke test, and pushes only after the test passes. The release
+workflow supplies Docker Hub credentials through repository secrets.
 
 ## Agent sandbox pattern
 
 For an agent sandbox, build a derived image from a runtime variant and install
-third-party packages during the image build. The runtime variants remove pip, so
-do not expect `pip install` at container runtime.
+third-party packages during the image build. The runtime variants remove pip,
+so do not expect `pip install` at container runtime.
 
 ```dockerfile
 FROM oaklight/snugpy:0.1.0-runtime
@@ -69,6 +70,16 @@ builder stage that uses a full CPython, then copy the resulting
 `site-packages` into the `runtime` image. Verify the wheel ABI against CPython
 3.14 before publishing.
 
+## Security boundary
+
+The images reduce installed contents; they do not define a sandbox. The
+Dockerfiles do not configure seccomp, AppArmor, capabilities, read-only roots,
+or resource limits. Set those controls when you run the container. The
+`static-lean` interpreter is non-PIE.
+
+See [Security and sandbox limits](../concepts/security.md) for the full
+boundary and a deployment checklist.
+
 ## Limits
 
 - The release workflow publishes `linux/amd64` images only. It does not publish
@@ -76,4 +87,5 @@ builder stage that uses a full CPython, then copy the resulting
 - The scratch image has no shell, package manager, or userland utilities.
 - The archive and image do not bundle external C libraries. The scratch image
   contains a fixed set of sonames and CA files.
+- `runtime-nano` compiles modules on first import.
 - `static-lean` is non-PIE. The container or VM is the security boundary.

@@ -27,10 +27,22 @@ curl -fsSL https://raw.githubusercontent.com/Oaklight/snugpy/main/install.sh |
   SNUGPY_VERSION=0.1.0 bash
 ```
 
+Choose another prefix or executable directory:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Oaklight/snugpy/main/install.sh |
+  SNUGPY_PREFIX="$HOME/.local/share/snugpy" \
+  SNUGPY_BIN_DIR="$HOME/.local/bin" bash
+```
+
 The installer refuses to reuse an unmarked non-empty directory. It also refuses
-to replace an unrelated `snugpy` executable. Set `SNUGPY_FORCE=1` to override an
-executable conflict. Set `SNUGPY_PYTHON` to choose the Python used to create the
-managed virtual environment.
+to replace an unrelated `snugpy` executable. Set `SNUGPY_FORCE=1` for the
+executable conflict. Set `SNUGPY_PYTHON` to choose the Python used to create
+the venv. Rerun the same command to update the managed venv.
+
+The installed CLI reads configuration bundled in the wheel and writes build
+outputs under the current directory. Running from a clone uses that clone's
+`configs/` instead.
 
 ### pip
 
@@ -48,13 +60,9 @@ conda activate myenv
 python -m pip install snugpy
 ```
 
-The one-line installer detects `CONDA_PREFIX` and leaves the active conda
-environment unchanged. Use the installer when `snugpy` should be available
-outside conda environments. Use `python -m pip install snugpy` when it should
-belong to one conda environment.
-
-See [Conda](../guides/conda.md) for the runtime package design and current
-limitations.
+The one-line installer detects `CONDA_PREFIX`, reports it, and leaves the conda
+environment unchanged. See [Conda](../guides/conda.md) for the runtime package
+design and current limitations.
 
 ## Install a runtime
 
@@ -97,6 +105,7 @@ docker run --rm --entrypoint python3.14 oaklight/snugpy:0.1.0-debian \
 ```bash
 snugpy --version
 snugpy list
+snugpy paths 3.14 static-lean linux-x86_64
 ```
 
 For a runtime archive:
@@ -123,5 +132,5 @@ curl -fsSL https://raw.githubusercontent.com/Oaklight/snugpy/main/uninstall.sh |
 
 The uninstaller removes only a virtual environment with a valid
 `.snugpy-install` marker and a symlink that points to that virtual
-environment. It does not remove an unmarked directory. A pip installation in a
-conda environment is removed with `python -m pip uninstall snugpy`.
+environment. It does not remove an unmarked directory. A pip installation in
+a conda environment is removed with `python -m pip uninstall snugpy`.
