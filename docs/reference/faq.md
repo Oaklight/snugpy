@@ -48,10 +48,11 @@ startup penalty.
 ## Does SnugPy support PyTorch?
 
 The `size` and `static` profiles passed real PyTorch 2.11.0+cu128 H100
-matmul, backward, and optimizer checks on `rbh101`. The current `lean` profile
-fails at `import torch` because it removes docstrings; an isolated fix passed
-but is not merged. `static-lean` torch is not tested. See
-[PyTorch on H100](../guides/torch-h100.md).
+matmul, backward, and optimizer checks on `rbh101`. The audited `lean` build
+failed at `import torch` because it removed docstrings. An isolated rebuild
+with docstrings passed, and that configuration is now in the local `main`
+working tree. `static-lean` still removes docstrings; its torch support is not
+tested. See [PyTorch on H100](../guides/torch-h100.md).
 
 ## Is the CPython JIT enabled?
 
@@ -74,18 +75,13 @@ The build environment had Tk but no X11 headers, so CPython did not build
 failures affected every profile on that host. `headless` intentionally
 excludes Tk and passes its own smoke.
 
-## Why is `package.json` missing after a packaging failure?
+## Why was `package.json` missing after a packaging failure?
 
-The current packager writes metadata only after all selected variants finish.
-A `headed` smoke failure aborts the loop. Select passing variants explicitly:
-
-```bash
-./scripts/package.sh 3.14 size linux-x86_64 \
-  --distribution headless --distribution nano
-```
-
-Isolated fixes exist on the audit host but are not merged. See
-[Package artifacts](../guides/package.md).
+At the audited commit, the packager wrote metadata only after all selected
+variants finished, so a `headed` smoke failure discarded successful variant
+metadata. The local `main` working tree now records each variant's status,
+writes `package.json` with a `failures` list, and returns 1 when a selected
+variant fails. See [Package artifacts](../guides/package.md).
 
 ## Are macOS and Windows artifacts supported?
 

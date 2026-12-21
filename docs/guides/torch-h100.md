@@ -31,9 +31,10 @@ contention-affected and are not reported here as performance results.
 | `size` | Isolated venv | Pass, exit 0 | Same checks |
 | `static` | Base prefix with a `/tmp` package overlay | Pass, exit 0 | 4096x4096 matmul, backward, SGD step |
 | `static` | Isolated venv | Pass, exit 0 | Same checks |
-| `lean` (current config) | Base prefix and venv | **Fail** | `import torch` assertion in `torch/distributed/rpc/api.py` |
+| `lean` at audited commit `baaaf0c` | Base prefix and venv | **Fail** | `import torch` assertion in `torch/distributed/rpc/api.py` |
 | `lean` with docstrings restored, isolated rebuild | Base prefix and venv | Pass, exit 0 | Matmul matches CPU reference; backward matches; SGD changes parameters |
-| `static-lean` | Any | **Not tested** | The current config also sets `--without-doc-strings` |
+| `lean` in current local `main` | Any | **Not re-run** | The merged config matches the isolated fix; the H100 evidence is from that isolated rebuild |
+| `static-lean` | Any | **Not tested** | The current config still sets `--without-doc-strings` |
 
 For `size`, all three contexts reported `matmul_finite=true` and
 `optimizer_step_ok=true`. `nvidia-smi` sampling showed the test processes on
@@ -46,10 +47,10 @@ was 25,785,776 bytes unstripped and 4,857,280 bytes after
 
 ## The `lean` failure and candidate fix
 
-The current `lean` profile passes `--without-doc-strings` to CPython
-configure. The resulting interpreter compiles Python code with
-`WITH_DOC_STRINGS=0`, including torch modules at import time. Torch 2.11's
-RPC module requires method docstrings:
+At the audited commit, the `lean` profile passed `--without-doc-strings` to
+CPython configure. The resulting interpreter compiled Python code with
+`WITH_DOC_STRINGS=0`, including torch modules at import time. Torch 2.11's RPC
+module requires method docstrings:
 
 ```text
 File ".../torch/distributed/rpc/api.py", line 533, in <module>
@@ -76,10 +77,13 @@ passed in both base and venv contexts. Forward and backward results matched
 the CPU reference (`allclose_cpu=true`), and the SGD step changed the
 parameters. The `headless` and `nano` package smokes also passed.
 
-The fix exists only in the isolated worktree on `rbh101`. It is not merged
-into `configs/profiles.toml` at the time of writing. `static-lean` also sets
-`--without-doc-strings`; treat torch on that profile as unverified until it is
-tested.
+The same change is now in the local `main` working tree: `lean` no longer
+passes `--without-doc-strings` (commit `ef3aae6`, merged as `47cbfff`). Those
+commits were ahead of `origin/main` when this page was written. The H100
+result is still the isolated rebuild at `baaaf0c`, not a post-merge CI run.
+
+`static-lean` still sets `--without-doc-strings`; treat torch on that profile
+as unverified until it is tested.
 
 ## Size measurements from the same experiments
 

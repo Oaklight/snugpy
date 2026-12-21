@@ -31,7 +31,7 @@ files ship to users.
 | `lto` | GCC `-Os` | `--with-lto`, shared libpython | Size plus link-time optimization |
 | `static` | GCC `-Os` | `--disable-shared` | Static libpython linkage; not a fully static system binary |
 | `clang-oz` | Clang `-Oz` | Shared libpython | Aggressive size experiment |
-| `lean` | Clang `-Oz` | `--without-doc-strings`, `--gc-sections` | Shared size experiment; currently breaks torch import |
+| `lean` | Clang `-Oz` | `--gc-sections` | Shared size experiment; docstrings restored in current `main` |
 | `static-lean` | Clang `-Oz` | Static libpython, `--without-doc-strings`, non-PIE, safe ICF, Debian 12 libraries | Release deployment core |
 | `macos-static` | Clang `-Os` | Static libpython, environment libraries | Native macOS CI builds |
 | `windows-release` | MSVC | `PCbuild` Release, `PC/layout` | Native Windows CI builds |
@@ -45,6 +45,10 @@ decision in `configs/release-selection.toml`. Only `static-lean` on
 security boundary. It links Debian 12 system libraries instead of conda-forge
 libraries. `static` links libpython into the executable but still uses dynamic
 system libraries.
+
+`lean` no longer passes `--without-doc-strings`; `static-lean` still does.
+The torch evidence for the fixed `lean` configuration comes from an isolated
+rebuild. See [PyTorch on H100](../guides/torch-h100.md).
 
 ## Distribution filtering
 

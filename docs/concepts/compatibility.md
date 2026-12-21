@@ -58,10 +58,11 @@ artifacts are `tar.xz` layouts, not `.exe` installers.
 Removing files does not change the ABI, but it can break packages that expect
 those files:
 
-- `lean` and `static-lean` set `--without-doc-strings`. Torch 2.11 imports
-  fail on the current `lean` build because `torch.distributed.rpc` asserts
-  that docstrings exist. A `lean` build with docstrings restored passed the
-  same checks. See [PyTorch on H100](../guides/torch-h100.md).
+- `static-lean` sets `--without-doc-strings`. Torch 2.11 imports fail on such
+  a build because `torch.distributed.rpc` asserts that docstrings exist. The
+  audited `lean` build had the same option and failed. A `lean` build with
+  docstrings restored passed, and that configuration is now in the local
+  `main` working tree. See [PyTorch on H100](../guides/torch-h100.md).
 - `runtime-nano` removes precompiled bytecode. Packages still import, but the
   first import compiles source files.
 - `runtime` and `runtime-nano` keep `site-packages`, so native packages
@@ -92,5 +93,5 @@ the program can run inside its sandbox API.
 - Windows artifacts are not installers.
 - `runtime` and `runtime-nano` do not contain pip or `ensurepip`.
 - `runtime-nano` compiles modules on first import.
-- The current `lean` and `static-lean` configurations remove docstrings;
-  torch compatibility is verified only for the isolated fixed `lean` build.
+- `static-lean` removes docstrings; torch compatibility on that profile is
+  unverified. The fixed `lean` torch result comes from an isolated rebuild.

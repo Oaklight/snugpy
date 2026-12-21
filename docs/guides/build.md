@@ -71,7 +71,7 @@ environment, build command, and install command without building.
 | `lto` | GCC `-Os`, `--with-lto` | Size plus LTO |
 | `static` | GCC `-Os`, static libpython | Static libpython experiment |
 | `clang-oz` | Clang `-Oz`, shared libpython | Clang size experiment |
-| `lean` | Clang `-Oz`, no docstrings, section GC | Shared size experiment; torch incompatible in current config |
+| `lean` | Clang `-Oz`, section GC | Shared size experiment; docstrings restored in current `main` |
 | `static-lean` | Clang `-Oz`, static libpython, non-PIE, safe ICF, Debian 12 | Release deployment profile |
 | `macos-static` | Clang `-Os`, static libpython | macOS native CI |
 | `windows-release` | MSVC `PCbuild` | Windows native CI |
@@ -83,8 +83,8 @@ The first seven profiles form the Linux comparison matrix. `macos-static` and
 make matrix
 ```
 
-The matrix command does not stop on unrelated failures. Inspect each cell's
-result before using it.
+The matrix command does not stop on unrelated failures. It caps build jobs at
+32. Inspect each cell's result before using it.
 
 ## Native targets
 

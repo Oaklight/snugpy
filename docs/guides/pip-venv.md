@@ -88,5 +88,5 @@ The scratch image already sets this variable.
 
 PyTorch is not part of any distribution. The H100 experiments installed the
 `torch-2.11.0+cu128` cp314 wheel into `headless`-style prefixes and venvs.
-The results, including the `lean` docstring failure and its unmerged fix, are
-on [PyTorch on H100](torch-h100.md).
+The results, including the `lean` docstring failure and the fix now in the
+local `main` working tree, are on [PyTorch on H100](torch-h100.md).

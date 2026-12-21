@@ -36,10 +36,10 @@ working tree:
 
 - `python3 -m unittest discover -s tests -v`: 59 tests, `OK`, exit 0.
 
-The tests assert the profile flags, including `--without-doc-strings` in both
-`lean` and `static-lean`, the release selection, distribution excludes,
-deterministic archives, and path-traversal rejection. The unit tests do not
-build CPython.
+The tests assert the profile flags, including `--without-doc-strings` in
+`static-lean` but not in the current `lean`, the release selection,
+distribution excludes, deterministic archives, per-variant packaging
+failures, and path-traversal rejection. The unit tests do not build CPython.
 
 ## Remote host `rbh101`
 
@@ -92,14 +92,17 @@ matched the main `dist` archive (`1e41986e…c941b`).
 
 ### `lean` profile
 
-Environment: Clang `-Oz`, shared libpython, `--without-doc-strings`.
+Environment at audited commit `baaaf0c`: Clang `-Oz`, shared libpython,
+`--without-doc-strings`. The current local `main` no longer passes that option
+for `lean`.
 
 - Core runtime checks passed: SSL, ctypes, SQLite, ensurepip, pip/venv, and
   native C ABI.
 - PyTorch failed at import in both the base prefix and venv because torch
   requires docstrings. `python -O` did not help.
 - An isolated rebuild without `--without-doc-strings` passed the same torch
-  checks in both contexts. The change is not merged.
+  checks in both contexts. The same change is now in the local `main` working
+  tree.
 - `headless` and `nano` package smokes passed for both the original and the
   fixed build.
 
@@ -116,12 +119,15 @@ ndbm compatibility header.
 
 ### Packaging metadata issue
 
-`package.py` on the tested commit writes `package.json` only after every
-selected variant succeeds. The `headed` smoke failure aborts the loop, so
-successful variants lose their metadata. Isolated fixes recorded per-variant
-status and continued, but those fixes are not merged. The documented
-workaround is to pass only passing variants with repeated `--distribution`
-flags.
+At the audited commit, `package.py` wrote `package.json` only after every
+selected variant succeeded. The `headed` smoke failure aborted the loop, so
+successful variants lost their metadata. Isolated fixes recorded per-variant
+status and continued.
+
+The local `main` working tree now includes that fix (commit `ef3aae6`, merged
+as `47cbfff`): a failed variant keeps its archive, `package.json` records a
+`failures` list, and the CLI returns 1 only when a selected variant failed.
+The commits were ahead of `origin/main` when this page was written.
 
 ## Remote logs
 

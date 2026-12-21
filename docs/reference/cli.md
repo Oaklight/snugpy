@@ -38,7 +38,8 @@ snugpy deps --target linux-x86_64
 returns nonzero when the cell is not eligible.
 
 `package` builds all seven variants when `--distribution` is omitted. Repeat
-the flag to select several variants.
+the flag to select several variants. A failed variant keeps its archive and
+metadata; the command returns nonzero when any selected variant failed.
 
 ## Make targets
 

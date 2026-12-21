@@ -179,10 +179,10 @@ IMAGE_DOCKERFILE=docker/runtime-scratch.Dockerfile \
   A different compressor version can change the bytes.
 - The conda lock is Linux x86-64 only. Native macOS and Windows builds use
   their platform toolchains.
-- `package.json` is written after all selected variants finish. On a host
-  where `headed` smoke fails, an all-variant run can abort before writing
-  metadata. Build passing variants explicitly with repeated
-  `--distribution` flags.
+- At the audited commit, a variant smoke failure aborted packaging before
+  `package.json` was written. The local `main` working tree now records
+  per-variant status and writes metadata with a `failures` list. The CLI
+  returns 1 when a selected variant failed.
 - Remote GPU results are compatibility checks on shared GPUs. They are not
   benchmark data.
 

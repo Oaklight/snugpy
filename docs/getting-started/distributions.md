@@ -77,7 +77,7 @@ builds all seven variants. Repeat the flag to select several:
   --distribution headless --distribution runtime-nano
 ```
 
-Each archive is extracted and smoke-tested. On a host where `headed` cannot
-pass because `_tkinter` was not built, an all-variant run can abort before
-`package.json` is written. Select the passing variants explicitly. See
+Each archive is extracted and smoke-tested. The current local `main` working
+tree records a failed variant in `package.json` and continues with the
+remaining variants. The CLI returns 1 when a selected variant failed. See
 [Package artifacts](../guides/package.md).

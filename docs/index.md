@@ -69,9 +69,10 @@ compiler settings and from removing files that are not needed at runtime.
 - Release: `static-lean` passed the full CPython 3.14.9 regression and
   `zerodep` gates in the recorded benchmark run.
 - Experimental: real PyTorch 2.11.0+cu128 ran on H100 with the `size` and
-  `static` profiles on `rbh101`. The current `lean` profile fails torch import
-  because it removes docstrings; an isolated fix passed but is not merged.
-  `static-lean` torch is untested.
+  `static` profiles on `rbh101`. The audited `lean` build failed torch import
+  because it removed docstrings; an isolated rebuild with docstrings passed.
+  The `lean` fix is now in the local `main` working tree. `static-lean` still
+  removes docstrings and its torch support is untested.
 - Ongoing: the CPython experimental JIT is not enabled in any SnugPy profile.
 
 See [Verification evidence](reference/verification.md) for the exact scope and

@@ -180,9 +180,10 @@ with explicit paths. Push only after both builds pass.
 
 - `metrics.py` core accounting misses `libpython3.14.so.1.0`. Fix it with
   tests before changing published core numbers or the Pareto report.
-- `package.py` writes metadata only after all selected variants finish. A
-  `headed` smoke failure can discard successful variant metadata. Any fix
-  should record per-variant status and add a regression test.
+- The audited `package.py` wrote metadata only after all selected variants
+  finished. The local `main` working tree now records per-variant status and
+  has regression tests for it. Keep the docs and the implementation in sync
+  when the fix is published.
 - The conda lock is Linux x86-64 only. Do not imply that native macOS or
   Windows builds use it.
 - `results/` is a snapshot. Refresh it from a real matrix before making new

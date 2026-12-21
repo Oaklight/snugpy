@@ -67,24 +67,20 @@ target:
 ./scripts/check-abi.sh out/v3.14.9/linux-x86_64/static-lean
 ```
 
-## Known metadata failure mode
+## Per-variant smoke failures
 
-On the tested code, `package()` writes `package.json` only after the selected
-variant loop finishes. `_smoke_extracted()` raises on a failed variant, so a
-`headed` failure aborts the run and discards metadata for variants that already
-passed. This happened on `rbh101`, where `_tkinter` was not built.
+The current local `main` working tree includes the packaging fix from the
+remote audits (commit `ef3aae6`, merged as `47cbfff`). `package()` now catches
+a variant's smoke failure, records `status="fail"` with the error, keeps the
+archive, and continues with the remaining variants. `package.json` is written
+with a `failures` list, and the CLI returns 1 when any selected variant failed.
+A targeted rebuild with only passing variants returns 0.
 
-The remote audits tested isolated fixes that record per-variant status and
-continue. Those fixes are not merged. Until they are, select passing variants
-explicitly:
-
-```bash
-./scripts/package.sh 3.14 size linux-x86_64 \
-  --distribution headless --distribution nano
-```
-
-The archives themselves are still valid when their own smoke passes. The
-missing file is the aggregate metadata.
+At the audited commit `baaaf0c`, a `headed` smoke failure aborted the loop and
+discarded metadata for variants that had already passed. That is why the
+remote report recommends selecting passing variants explicitly. The workaround
+is still valid for targeted builds, but it is no longer required to preserve
+metadata.
 
 ## Release workflow
 
