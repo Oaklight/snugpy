@@ -2,9 +2,9 @@
 
 ## 工具链
 
-构建工具链是 conda-forge 环境，包含 Python 3.12、GCC 16、Clang 23、`lld`、
+构建工具链是 conda-forge 环境。它包含 Python 3.12、GCC 16、Clang 23、`lld`、
 binutils、`patchelf`、`hyperfine`、GNU `time`、ShellCheck、`go-shfmt`，以及
-CPython 可选扩展需要的库。
+CPython 可选扩展所需的库。
 
 ```bash
 git clone git@github.com:Oaklight/snugpy.git
@@ -16,19 +16,20 @@ source "$(conda info --base)/etc/profile.d/conda.sh"
 conda activate "$HOME/ml_lab/envs/snugpy"
 ```
 
-新前缀优先使用 `conda-linux-64.lock`。锁文件不存在时回退到 `environment.yml`；已有
-前缀从 `environment.yml` 更新。设置 `SNUGPY_CONDA_USE_LOCK=0` 可以强制使用 YAML。
+`scripts/setup-conda.sh` 对新前缀优先使用 `conda-linux-64.lock`。它回退到
+`environment.yml`，并用 `environment.yml` 更新已有前缀。设置
+`SNUGPY_CONDA_USE_LOCK=0` 强制使用 YAML 路径。该 lock 仅限 Linux x86-64。
 
-不激活环境、直接使用时（CI 采用这种方式）：
+不激活环境直接使用，这也是 CI 的方式：
 
 ```bash
 export SNUGPY_CONDA_PREFIX="$HOME/ml_lab/envs/snugpy"
 export PATH="$SNUGPY_CONDA_PREFIX/bin:$PATH"
 ```
 
-`SNUGPY_CONDA_PREFIX` 优先于 `CONDA_PREFIX`。conda 激活会导出优化和加固后的
-`CFLAGS`、`CPPFLAGS` 和 `LDFLAGS`；SnugPy 丢弃这些值，只提供所选 profile 的标志
-以及 conda 的 include 和 library 路径。
+`SNUGPY_CONDA_PREFIX` 优先于 `CONDA_PREFIX`。Conda 激活会导出优化和加固的
+`CFLAGS`、`CPPFLAGS`、`LDFLAGS`；SnugPy 丢弃这些值，只提供所选 profile 的
+参数和必需的 include/library 路径。这使 `baseline` 和体积 profile 可比较。
 
 ## 构建一个单元
 
@@ -42,28 +43,44 @@ export PATH="$SNUGPY_CONDA_PREFIX/bin:$PATH"
 ./scripts/report.sh
 ```
 
-一个构建单元由版本、profile 和目标组成。每个单元有独立源码树、构建目录、安装前缀、
-日志和结果目录。
+构建单元是版本、profile 和目标的三元组。每个单元有独立的源码树、构建目录、
+安装前缀、日志和结果目录。
+
+常用 CLI 形式：
+
+```bash
+python -m snugpy_build.cli build 3.14 static-lean linux-x86_64 --dry-run
+python -m snugpy_build.cli build 3.14 static-lean linux-x86_64 --no-clean
+python -m snugpy_build.cli test 3.14 static-lean linux-x86_64 --full --network
+python -m snugpy_build.cli test 3.14 static-lean linux-x86_64 --smoke --no-zerodep
+python -m snugpy_build.cli measure 3.14 static-lean linux-x86_64 --skip-perf
+```
+
+`--dry-run` 打印解析后的源码、工作目录、前缀、configure 命令、环境、构建命令
+和安装命令，不执行构建。
 
 ## 选择 profile
 
-| Profile | 用途 |
-| --- | --- |
-| `baseline` | 参考构建 |
-| `size` | GCC 体积优化 |
-| `lto` | GCC 体积优化加 LTO |
-| `static` | 静态链接 libpython |
-| `clang-oz` | Clang 体积实验 |
-| `lean` | Clang 体积优化，删除 docstring 和 section |
-| `static-lean` | 发布部署 profile |
+| Profile | 编译器 / 链接 | 用途 |
+| --- | --- | --- |
+| `baseline` | GCC，共享 libpython | 参考构建 |
+| `size` | GCC `-Os`，共享 libpython | GCC 体积优化 |
+| `lto` | GCC `-Os`、`--with-lto` | 体积加 LTO |
+| `static` | GCC `-Os`，静态 libpython | 静态 libpython 实验 |
+| `clang-oz` | Clang `-Oz`，共享 libpython | Clang 体积实验 |
+| `lean` | Clang `-Oz`，无 docstring，section GC | 共享体积实验；当前配置不兼容 torch |
+| `static-lean` | Clang `-Oz`，静态 libpython，非 PIE，安全 ICF，Debian 12 | 发布部署 profile |
+| `macos-static` | Clang `-Os`，静态 libpython | macOS 原生 CI |
+| `windows-release` | MSVC `PCbuild` | Windows 原生 CI |
 
-运行全部七个 profile：
+前七个 profile 构成 Linux 对比矩阵。`macos-static` 和 `windows-release` 是
+目标专用 profile。运行 Linux 矩阵：
 
 ```bash
 make matrix
 ```
 
-矩阵命令不会因为无关失败而停止。使用每个单元的结果前先检查结果。
+矩阵命令不会因无关失败而停止。使用前检查每个单元的结果。
 
 ## 原生目标
 
@@ -81,19 +98,25 @@ make matrix
 python -m snugpy_build.cli build 3.14 windows-release windows-x86_64
 ```
 
-macOS 需要 Apple SDK 和原生签名工具。Windows 使用 MSVC `PCbuild`。两者都不是本项目
-支持的 Docker 构建目标。
+macOS 需要 Apple SDK 和原生代码签名工具。Windows 使用 MSVC `PCbuild`。两者
+都不是本项目支持的 Docker 构建目标。
 
-## 门槛
+## 门禁
 
-Profile 只有通过这些检查才能成为发布候选：
+只有完整模式且没有门禁失败或跳过时，`eligible` 才为 true。完整模式门禁包括：
 
-- CPython 回归测试
-- 固定 `zerodep` 测试，需要网络
-- ABI 门槛
-- 标准库清单检查
-- 每个所选发行变体的烟测
-- 体积、启动和 RSS 测量
+- 版本和 sysconfig 检查
+- `ensurepip`、venv 创建和 venv 解释器
+- 运行时烟测套件
+- C 扩展 ABI 编译和导入
+- 固定 `zerodep` 的编译、导入和测试
+- CPython 回归测试套件
 
-烟测不足以发布。当前测量结果见[打包产物](package.md)和
-[版本矩阵](../reference/version-matrix.md)。
+烟测不足以发布。发布工作流还会打包所有发行变体、运行 `check-abi.sh` 并记录
+测量，但这些步骤不参与 `eligible` 计算。
+
+当前代码没有标准库清单门禁。`metrics.py` 把 `extension_inventory_diff` 写为
+null。不要把清单 diff 当作发布证据。
+
+当前证据见[验证证据](../reference/verification.md)，测量结果见
+[基准测试](../guides/benchmarks.md)。

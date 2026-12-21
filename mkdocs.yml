@@ -69,18 +69,27 @@ nav:
       - 快速开始: getting-started/quickstart.md
       - 选择发行变体: getting-started/distributions.md
   - 概念:
+      - 架构: concepts/architecture.md
       - 运行时模型: concepts/runtime-model.md
       - 兼容性: concepts/compatibility.md
+      - 安全与沙盒限制: concepts/security.md
   - 指南:
       - 从源码构建: guides/build.md
       - 打包产物: guides/package.md
+      - pip 与 venv: guides/pip-venv.md
       - Docker 与沙盒: guides/docker.md
       - Conda: guides/conda.md
+      - H100 上的 PyTorch（实验）: guides/torch-h100.md
+      - JIT 实验（进行中）: guides/jit.md
+      - 基准测试与复现: guides/benchmarks.md
   - 参考:
+      - CLI 与 Make 目标: reference/cli.md
       - 版本矩阵: reference/version-matrix.md
       - 运行时外部库: reference/runtime-libraries.md
-      - CLI 与 Make 目标: reference/cli.md
+      - 验证证据: reference/verification.md
+      - 常见问题: reference/faq.md
   - 项目:
+      - 开发者指南: project/developer.md
       - 版本策略: project/versioning.md
       - 变更日志: project/changelog.md
       - 许可证: project/license.md

@@ -20,30 +20,25 @@ SnugPy 发行归档不捆绑外部 C 库。解释器核心只链接 C 运行时�
 
 ## 为什么链接器需要显式参数
 
-conda-forge Clang 带有默认配置文件，会注入：
-
-- conda sysroot
-- conda include 目录
-- conda library 目录
-- conda rpath
-
-这些默认值会悄悄优先于 Debian 库。`static-lean` 因此使用：
+conda-forge Clang 可能注入自己的 sysroot、include 目录、library 目录和 rpath。
+`static-lean` 因此使用：
 
 ```text
---no-default-config --gcc-toolchain=/usr
+--gcc-toolchain=/usr
 ```
 
-`--no-default-config` 禁用 conda 配置文件。`--gcc-toolchain=/usr` 让 Clang 使用
-Debian GCC 启动文件和库。Debian 容器必须安装 `gcc` 和 `libc6-dev`；没有系统 CRT
-对象，编译器无法链接测试程序。
+这让 Clang 使用 Debian GCC 启动文件和库。Debian 容器必须安装 `gcc` 和
+`libc6-dev`；没有系统 CRT 对象，编译器无法链接测试程序。
 
-Profile 还把 `pkg-config` 替换为 `/usr/bin/pkg-config`，并把 `PKG_CONFIG_LIBDIR`
-设为 Debian 路径。该 profile 会从 `LIBRARY_PATH` 和 `LD_LIBRARY_PATH` 中移除 conda
-前缀。
+该 profile 还把 `PKG_CONFIG` 设为 `/usr/bin/pkg-config`，把
+`PKG_CONFIG_PATH` 和 `PKG_CONFIG_LIBDIR` 指向 Debian pkg-config 目录，把
+Debian 库目录加入 `LDFLAGS`，删除 `LIBRARY_PATH`，并从 `LD_LIBRARY_PATH`
+中过滤 conda 前缀。
 
-参数拼写很重要。Clang 接受 `--no-default-config`。单横线形式
-`-no-default-config` 会报 `unknown argument`，最终只表现为
-`C compiler cannot create executables`。
+当前 `configs/profiles.toml` 不传 `--no-default-config`。早期 CI 快照传过：
+`results/summary.csv` 的 `static-lean` 单元记录了该参数，变更日志也记录过它的
+拼写修复。请把已提交的 CI 产物视为 `results/summary.csv` 所记录配置的输出，
+不要把它当作当前 profile 能复现相同字节的证明。发布新声明前重新构建。
 
 ## ABI 门槛
 
