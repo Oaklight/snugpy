@@ -28,3 +28,4 @@ docs_zh/
 
 # Benchmark raw measurements are host-specific; commit aggregate summaries only.
 /benchmarks/*/results/*.json
+/benchmarks/monty_agent/sandbox/results/
