@@ -6,7 +6,7 @@
 
 Status: 已完成 (prototype, tests, benchmark); 已验证 (28 unit tests and a
 local cold/warm benchmark on 2026-12-21). Scope: this directory and
-`tests/test_warm_worker.py` on branch `feature/warm-worker-pool-20261221`.
+`tests/test_warm_worker.py`.
 The benchmark ran on one Linux host; other hosts are 未验证. This is research
 tooling. It does not add a sandbox to SnugPy.
 
@@ -224,10 +224,3 @@ same range as the minimal worker in the Monty report (1.05 ms), but this
 prototype runs bare processes only. It does not run under the T2 bubblewrap
 policy and does not satisfy that report's P1 acceptance criterion, which
 requires T2.
-
-## Delivery
-
-Isolated worktree: `/home/pding/projects/snugpy-warm-worker`. Branch:
-`feature/warm-worker-pool-20261221`, created from `main`. No files on `main`
-were changed. The branch is committed locally; it is not pushed and no PR was
-created.
