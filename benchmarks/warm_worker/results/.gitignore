@@ -1,0 +1,6 @@
+# Raw benchmark output is local to each host. summary.md is the tracked
+# human-readable record.
+*
+!.gitignore
+!summary.md
+!summary-system.md
