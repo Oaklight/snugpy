@@ -97,6 +97,23 @@ systemd-run --user --scope -p MemoryMax=2G \
 The original research run executed this probe without a cgroup. It is not part
 of the verified default result set.
 
+## OS-level sandbox prototype (experimental)
+
+`sandbox/` is an **experimental research prototype**. It extends the T2
+wrapper with a libseccomp blacklist (with non-native ABI kill and `clone`
+namespace-flag filtering), delegated cgroup v2 memory/pids/CPU limits,
+rlimits, a wall-clock supervisor, and kill cleanup. Requested seccomp and
+cgroup layers fail closed when unavailable. It makes no secure-isolation
+claim.
+
+See [`sandbox/README.md`](sandbox/README.md) and
+[`docs/research/SANDBOX_PROTOTYPE_20261221.md`](../../docs/research/SANDBOX_PROTOTYPE_20261221.md).
+Local status on 2026-12-21: 34/34 tests and 13/13 probes passed on one host.
+`make check` runs the tests through `tests/test_sandbox_prototype.py` and
+skips them when bwrap, user namespaces, libseccomp, cgroup delegation, or the
+runtime (`SNUGPY_HOME`) are missing. Other hosts and the security properties
+listed in the report: 未验证.
+
 ## Workloads
 
 | Workload | What it represents |
