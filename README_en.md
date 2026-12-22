@@ -31,6 +31,16 @@ release path. Native CI jobs now build `linux-arm64`, `macos-arm64`,
 `macos-x86_64`, and `windows-x86_64`; those artifacts remain outside the
 release selection pending explicit release approval.
 
+**Pending re-gate (2026-12-21):** `static-lean` now keeps docstrings because
+`--without-doc-strings` breaks `import torch` (torch 2.11 asserts RRef
+docstrings). The 0.1.0 regression result above applies to the earlier
+docstring-free build. The new configuration has passed smoke, native ABI,
+venv/pip, and PyTorch CUDA checks on one Linux x86_64 host. The full ABI gate
+has not passed: that host build has an OpenSSL symbol floor of
+`OPENSSL_3.4.0` from a conda OpenSSL, and `_tkinter` and `_dbm` are missing.
+The full CPython regression suite has not run. See
+[`docs/STATUS_20261221.md`](docs/STATUS_20261221.md).
+
 ## At a glance
 
 | Property | SnugPy 0.1.0 |
@@ -299,7 +309,7 @@ Regenerate the lock after an intentional environment change:
 | `static` | GCC `-Os` | `--disable-shared` | Static libpython linkage; not a fully static system binary |
 | `clang-oz` | Clang `-Oz` | shared libpython | Aggressive size experiment |
 | `lean` | Clang `-Oz` | shared libpython, `--gc-sections` | Smallest shared experiment; section GC and no asynchronous unwind tables |
-| `static-lean` | Clang `-Oz` | `--disable-shared`, `--without-doc-strings`, non-PIE, safe LLD ICF, Debian 12 system libraries | Smallest deployment core; non-PIE link, hidden symbols, no unwind tables, section GC |
+| `static-lean` | Clang `-Oz` | `--disable-shared`, docstrings kept, non-PIE, safe LLD ICF, Debian 12 system libraries | Smallest deployment core; non-PIE link, hidden symbols, no unwind tables, section GC |
 
 `static-lean` links the interpreter as a non-PIE executable. This removes
 dynamic relocations and shrinks the core, but it disables address-space layout

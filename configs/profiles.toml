@@ -22,6 +22,28 @@ cxxflags = ""
 ldflags = ""
 experimental = false
 
+[profiles.jit]
+description = "Experimental CPython JIT with default optimization and shared libpython"
+cc = "gcc"
+cxx = "g++"
+configure = ["--enable-shared", "--with-ensurepip=install", "--enable-experimental-jit=yes"]
+cflags = ""
+cppflags = ""
+cxxflags = ""
+ldflags = ""
+experimental = true
+
+[profiles.jit-size]
+description = "Experimental CPython JIT with size-oriented code generation"
+cc = "gcc"
+cxx = "g++"
+configure = ["--enable-shared", "--with-ensurepip=install", "--enable-experimental-jit=yes"]
+cflags = "-Os"
+cppflags = ""
+cxxflags = ""
+ldflags = ""
+experimental = true
+
 [profiles.lto]
 description = "Size optimization plus link-time optimization"
 cc = "gcc"

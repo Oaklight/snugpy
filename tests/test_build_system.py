@@ -32,6 +32,7 @@ from snugpy_build.distributions import (  # noqa: E402
 )
 from snugpy_build.metrics import (  # noqa: E402
     _distribution_metrics,
+    _core_files,
     _parse_hyperfine,
 )
 from snugpy_build.package import (  # noqa: E402
@@ -72,6 +73,8 @@ class ConfigTests(unittest.TestCase):
             {
                 "baseline",
                 "size",
+                "jit",
+                "jit-size",
                 "lto",
                 "static",
                 "clang-oz",
@@ -145,6 +148,30 @@ class ConfigTests(unittest.TestCase):
         self.assertIn("-no-pie", static_lean.ldflags)
         self.assertIn("-Wl,--icf=safe", static_lean.ldflags)
         self.assertEqual(static_lean.external_libs, "system")
+
+    def test_jit_profiles(self) -> None:
+        jit = self.config.profiles["jit"]
+        jit_size = self.config.profiles["jit-size"]
+        self.assertIn("--enable-experimental-jit=yes", jit.configure)
+        self.assertIn("--enable-experimental-jit=yes", jit_size.configure)
+        self.assertIn("--enable-shared", jit.configure)
+        self.assertIn("--enable-shared", jit_size.configure)
+        self.assertEqual(jit.cflags, "")
+        self.assertEqual(jit_size.cflags, "-Os")
+        self.assertTrue(jit.experimental)
+        self.assertTrue(jit_size.experimental)
+
+    def test_core_files_include_versioned_libpython(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            prefix = Path(directory)
+            (prefix / "bin").mkdir()
+            (prefix / "lib").mkdir()
+            (prefix / "bin" / "python3.14").write_bytes(b"interpreter")
+            (prefix / "lib" / "libpython3.so").write_bytes(b"linker shim")
+            (prefix / "lib" / "libpython3.14.so.1.0").write_bytes(b"runtime")
+            (prefix / "lib" / "libpython3.14.so").symlink_to("libpython3.14.so.1.0")
+            names = [path.name for path in _core_files(prefix, "3.14.9")]
+        self.assertEqual(names, ["python3.14", "libpython3.14.so.1.0"])
 
     def test_release_selection_approves_static_lean(self) -> None:
         selections = self.config.release_selection

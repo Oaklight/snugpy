@@ -1,0 +1,41 @@
+{
+  "task": "rename_config_key",
+  "description": "Rename a configuration key across a small synthetic repository.",
+  "files": {
+    "README.md": "# Demo service\n\nThe service reads `old_timeout` from config.json.\n",
+    "config.json": "{\n  \"old_timeout\": 30,\n  \"retries\": 3\n}\n",
+    "src/app.py": "import json\nfrom pathlib import Path\n\n\ndef load_config():\n    return json.loads(Path('config.json').read_text())\n\n\ndef timeout_seconds():\n    return load_config()['old_timeout']\n",
+    "src/util.py": "def describe(config):\n    return f\"timeout={config['old_timeout']} retries={config['retries']}\"\n",
+    "tests/test_app.py": "from src.app import timeout_seconds\nfrom src.util import describe\n\ndef test_timeout():\n    assert timeout_seconds() == 30\n    config = {'old_timeout': 30, 'retries': 3}\n    assert 'old_timeout=30' in describe(config)\n"
+  },
+  "edits": [
+    {
+      "path": "config.json",
+      "old": "old_timeout",
+      "new": "request_timeout"
+    },
+    {
+      "path": "src/app.py",
+      "old": "old_timeout",
+      "new": "request_timeout"
+    },
+    {
+      "path": "src/util.py",
+      "old": "old_timeout",
+      "new": "request_timeout"
+    },
+    {
+      "path": "tests/test_app.py",
+      "old": "old_timeout",
+      "new": "request_timeout"
+    },
+    {
+      "path": "README.md",
+      "old": "old_timeout",
+      "new": "request_timeout"
+    }
+  ],
+  "required_text": "request_timeout",
+  "work_rounds": 11,
+  "copies_per_file": 6
+}

@@ -25,6 +25,14 @@ SnugPy 将 CPython 变成可部署运行时。它从固定版本的 CPython 3.14
 是构建、验证和发布路径。原生 CI 任务现已构建 `linux-arm64`、`macos-arm64`、
 `macos-x86_64` 和 `windows-x86_64`；这些产物仍需显式发布批准后才进入发布选择。
 
+**待重新验证（2026-12-21）：** `static-lean` 现在保留 docstring，因为
+`--without-doc-strings` 会使 `import torch` 失败（torch 2.11 断言 RRef 方法有
+docstring）。上面的 0.1.0 回归结果对应之前无 docstring 的构建。新配置已在一台
+Linux x86_64 主机上通过 smoke、原生 ABI、venv/pip 和 PyTorch CUDA 检查。完整 ABI
+门禁未通过：该主机构建使用 conda OpenSSL，符号下限为 `OPENSSL_3.4.0`，且缺少
+`_tkinter` 和 `_dbm`。完整 CPython 回归测试尚未运行。见
+[`docs/STATUS_20261221.md`](docs/STATUS_20261221.md)。
+
 ## 概览
 
 | 属性 | SnugPy 0.1.0 |
@@ -268,7 +276,7 @@ include 和库路径。这样 `baseline` 和体积 profile 才可比较。
 | `static` | GCC `-Os` | `--disable-shared` | 静态链接 libpython；不是完全静态的系统二进制 |
 | `clang-oz` | Clang `-Oz` | 共享 libpython | 激进体积实验 |
 | `lean` | Clang `-Oz` | 共享 libpython、`--gc-sections` | 最小共享实验；section GC，去除异步 unwind 表 |
-| `static-lean` | Clang `-Oz` | `--disable-shared`、`--without-doc-strings`、非 PIE、安全 LLD ICF、Debian 12 系统库 | 最小部署核心；非 PIE 链接、隐藏符号、无 unwind 表、section GC |
+| `static-lean` | Clang `-Oz` | `--disable-shared`、保留 docstring、非 PIE、安全 LLD ICF、Debian 12 系统库 | 最小部署核心；非 PIE 链接、隐藏符号、无 unwind 表、section GC |
 
 `static-lean` 以非 PIE 可执行文件链接解释器。这会删除动态重定位并缩小核心，但会关闭解释器
 进程的地址空间布局随机化。仅当容器或 VM 隔离是安全边界时使用它。它也是唯一链接 Debian

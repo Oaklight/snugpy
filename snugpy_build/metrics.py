@@ -50,6 +50,7 @@ def _stdlib_root(prefix: Path) -> Path:
 def _core_files(prefix: Path, version: str) -> list[Path]:
     python = find_python(prefix, version)
     files = [python]
+    short_version = ".".join(version.split(".")[:2])
     for library_dir in (prefix / "lib", prefix):
         if not library_dir.exists():
             continue
@@ -57,7 +58,11 @@ def _core_files(prefix: Path, version: str) -> list[Path]:
             library_dir,
             lambda item: (
                 item.name.startswith(("libpython", "python"))
-                and item.suffix in {".so", ".dylib", ".dll"}
+                and (
+                    item.name.startswith(f"libpython{short_version}.")
+                    or item.suffix in {".dylib", ".dll"}
+                )
+                and item.suffix != ".a"
             ),
         ):
             files.append(path)
