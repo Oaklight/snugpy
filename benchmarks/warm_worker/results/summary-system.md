@@ -1,34 +1,34 @@
-# Warm worker pool benchmark — 2026-12-21T19:58:30Z
+# Warm worker pool benchmark — 2026-12-22T00:23:14Z
 
 - Host: Linux-6.18.68-2-lts-x86_64-with-glibc2.44; Intel(R) Core(TM) Ultra 7 155H; 22 logical CPUs
 - Worker Python: `/usr/bin/python3`
 - Version: 3.14.10 (main, Nov  4 2026, 18:21:50) [GCC 16.2.1 20260810]
-- Load average: 0.62, 0.77, 2.05
-- Worker files: `pool.py` b04cda6249d0b356, `worker.py` 64e596a5fe71126a, `workloads.py` 88ae912dba6314a2
+- Load average: 0.71, 1.36, 1.28
+- Worker files: `pool.py` 9d6707d47b3f3085, `worker.py` ca51bbf8c7a168f6, `workloads.py` 88ae912dba6314a2
 
 ## Cold and warm task latency
 
 | Case | median ms | p95 ms | min ms | max ms |
 |---|---:|---:|---:|---:|
-| cold worker spawn | 26.935 | 31.638 | 23.024 | 33.527 |
-| cold first task | 0.454 | 0.726 | 0.173 | 0.733 |
-| cold spawn + first task | 27.441 | 31.814 | 23.424 | 34.004 |
-| warm pool task | 0.046 | 0.067 | 0.040 | 0.254 |
-| one-shot `python -s -c` | 13.582 | 16.353 | 9.820 | 16.714 |
-| in-process `exec` (unsafe floor) | 0.009 | 0.010 | 0.009 | 0.053 |
+| cold worker spawn | 31.027 | 38.296 | 26.806 | 43.849 |
+| cold first task | 0.497 | 0.745 | 0.175 | 0.790 |
+| cold spawn + first task | 31.623 | 38.506 | 26.988 | 44.238 |
+| warm pool task | 0.067 | 0.420 | 0.062 | 0.586 |
+| one-shot `python -s -c` | 9.149 | 13.836 | 8.057 | 13.862 |
+| in-process `exec` (unsafe floor) | 0.008 | 0.008 | 0.007 | 0.078 |
 
-Warm worker PIDs observed: [2139569] (30 tasks).
+Warm worker PIDs observed: [2927721] (30 tasks).
 
 ## Repeated tasks
 
-200 distinct tasks on one warm worker: 23.961 ms total, 8347.0 tasks/s, median 0.066 ms, p95 0.376 ms. PIDs: [2139571].
+200 distinct tasks on one warm worker: 13.615 ms total, 14689.6 tasks/s, median 0.063 ms, p95 0.080 ms. PIDs: [2927722].
 
 ## Stateful agent session (10 turns)
 
 | Case | median ms | p95 ms | min ms | max ms |
 |---|---:|---:|---:|---:|
-| warm checkout session | 0.472 | 0.955 | 0.411 | 1.022 |
-| cold worker session | 38.144 | 47.001 | 32.440 | 48.559 |
+| warm checkout session | 0.461 | 0.517 | 0.438 | 0.557 |
+| cold worker session | 38.018 | 46.677 | 35.224 | 46.976 |
 
 ## Timeout and replacement
 
@@ -36,7 +36,7 @@ Budget: 200 ms; 10 timeout/recovery cycles.
 
 | Case | median ms | p95 ms | min ms | max ms |
 |---|---:|---:|---:|---:|
-| timeout detection | 201.404 | 203.501 | 201.294 | 203.501 |
-| replacement ready | 43.363 | 45.847 | 35.788 | 45.847 |
-| first task on replacement | 0.477 | 0.666 | 0.277 | 0.666 |
+| timeout detection | 201.456 | 203.568 | 201.368 | 203.568 |
+| replacement ready | 40.493 | 46.449 | 35.236 | 46.449 |
+| first task on replacement | 0.524 | 0.808 | 0.238 | 0.808 |
 

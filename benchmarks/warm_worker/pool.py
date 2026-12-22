@@ -1,5 +1,7 @@
 """Minimal warm CPython worker pool for short agent code tasks.
 
+Experimental prototype.
+
 The pool keeps a fixed number of persistent CPython subprocesses. Each task is
 a JSON request over the worker's stdin; the response carries captured stdout,
 stderr, and any exception. Workers are reused, so warm task latency excludes
@@ -10,8 +12,9 @@ caller's OS authority. ``reset`` clears Python globals between tasks; it is a
 cleanliness feature, not isolation. Run untrusted code only behind an external
 boundary (container, VM, or a configured namespace/seccomp policy).
 
-Timeout and cancellation are hard stops: the pool kills the worker and starts
-a replacement. A killed worker loses all session state.
+Timeout and cancellation are hard stops: the pool kills the worker's process
+group and starts a replacement. A killed worker loses all session state.
+Captured stdout and stderr are capped per stream; see ``max_output_chars``.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ import json
 import os
 import queue
 import select
+import signal
 import subprocess
 import sys
 import tempfile
@@ -29,6 +33,13 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 DEFAULT_WORKER_PATH = Path(__file__).with_name("worker.py")
+DEFAULT_MAX_OUTPUT_CHARS = 1_000_000
+# Worker-side cap for error, message, and traceback text, in characters.
+_DETAIL_CHARS = 8100
+# Worst-case JSON size of one character (a non-BMP code point as two \\u
+# escapes), plus room for the fixed fields.
+_JSON_BYTES_PER_CHAR = 12
+_MESSAGE_OVERHEAD = 65536
 
 
 class PoolClosedError(RuntimeError):
@@ -53,8 +64,8 @@ class TaskResult:
 
     Attributes:
         ok: True when the code ran without raising.
-        stdout: Captured ``sys.stdout`` text.
-        stderr: Captured ``sys.stderr`` text.
+        stdout: Captured ``sys.stdout`` text, at most ``max_output_chars``.
+        stderr: Captured ``sys.stderr`` text, at most ``max_output_chars``.
         error: Exception class name, ``"Timeout"``, ``"Cancelled"``, or
             ``"WorkerDied"``; None when ``ok`` is true.
         message: Short error message, when available.
@@ -63,6 +74,8 @@ class TaskResult:
         elapsed_ms: Worker round-trip time measured by the pool.
         timed_out: True when the deadline killed the worker.
         cancelled: True when ``WorkerSession.cancel()`` killed the worker.
+        stdout_truncated: True when stdout exceeded the cap and was cut.
+        stderr_truncated: True when stderr exceeded the cap and was cut.
     """
 
     ok: bool
@@ -75,6 +88,8 @@ class TaskResult:
     elapsed_ms: float = 0.0
     timed_out: bool = False
     cancelled: bool = False
+    stdout_truncated: bool = False
+    stderr_truncated: bool = False
 
     def to_dict(self) -> dict:
         """Return a JSON-serializable dictionary."""
@@ -92,13 +107,25 @@ def _elapsed_ms(start: float) -> float:
 class _Worker:
     """One persistent worker subprocess."""
 
-    def __init__(self, python: str, worker_path: Path, start_timeout: float) -> None:
+    def __init__(
+        self,
+        python: str,
+        worker_path: Path,
+        start_timeout: float,
+        max_output_chars: int = DEFAULT_MAX_OUTPUT_CHARS,
+    ) -> None:
         self.python = python
         self.worker_path = worker_path
         self.start_timeout = start_timeout
+        self.max_output_chars = max_output_chars
+        # A reply holds two capped streams plus error, message, and traceback.
+        self.max_message_bytes = (
+            _JSON_BYTES_PER_CHAR * (2 * max_output_chars + 3 * _DETAIL_CHARS)
+            + _MESSAGE_OVERHEAD
+        )
         self.proc: subprocess.Popen[bytes] | None = None
         self.pid: int | None = None
-        self._buffer = b""
+        self._buffer = bytearray()
         self._next_id = 0
         self._stderr_file = None
         self._closed = False
@@ -110,12 +137,21 @@ class _Worker:
             prefix="snugpy-warm-worker-"
         )
         try:
+            # A new session makes the worker a process group leader, so kill()
+            # also stops processes that task code spawned.
             self.proc = subprocess.Popen(
-                [self.python, "-s", str(self.worker_path)],
+                [
+                    self.python,
+                    "-s",
+                    str(self.worker_path),
+                    "--max-output-chars",
+                    str(self.max_output_chars),
+                ],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=stderr_file,
                 bufsize=0,
+                start_new_session=True,
             )
         except OSError as exc:
             stderr_file.close()
@@ -149,7 +185,13 @@ class _Worker:
             return ""
 
     def _read_message(self, deadline: float | None) -> dict:
-        while b"\n" not in self._buffer:
+        scanned = 0
+        while (end := self._buffer.find(b"\n", scanned)) < 0:
+            scanned = len(self._buffer)
+            if scanned > self.max_message_bytes:
+                raise _WorkerDied(
+                    f"worker message exceeds {self.max_message_bytes} bytes"
+                )
             if self.proc is None or self.proc.stdout is None:
                 raise _WorkerDied("worker is closed")
             remaining = None if deadline is None else deadline - time.monotonic()
@@ -165,11 +207,17 @@ class _Worker:
             if not chunk:
                 raise _WorkerDied(self._stderr_tail() or "worker closed stdout")
             self._buffer += chunk
-        line, _, self._buffer = self._buffer.partition(b"\n")
+        if end > self.max_message_bytes:
+            raise _WorkerDied(f"worker message exceeds {self.max_message_bytes} bytes")
+        line = bytes(self._buffer[:end])
+        del self._buffer[: end + 1]
         try:
-            return json.loads(line.decode("utf-8"))
+            message = json.loads(line.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise _WorkerDied(f"invalid worker message {line[:200]!r}: {exc}") from exc
+        if not isinstance(message, dict):
+            raise _WorkerDied(f"invalid worker message {line[:200]!r}")
+        return message
 
     def request(self, payload: dict, deadline: float | None) -> dict:
         """Send one request and wait for its response."""
@@ -177,25 +225,41 @@ class _Worker:
             raise _WorkerDied(self._stderr_tail() or "worker is not running")
         self._next_id += 1
         message = {"id": self._next_id, **payload}
+        data = memoryview(
+            json.dumps(message, separators=(",", ":")).encode("utf-8") + b"\n"
+        )
         try:
-            self.proc.stdin.write(
-                json.dumps(message, separators=(",", ":")).encode("utf-8") + b"\n"
-            )
-            self.proc.stdin.flush()
+            # stdin is unbuffered; a raw write can be partial.
+            while data:
+                data = data[self.proc.stdin.write(data) :]
         except (BrokenPipeError, OSError, ValueError) as exc:
             raise _WorkerDied(self._stderr_tail() or str(exc)) from exc
-        return self._read_message(deadline)
+        try:
+            reply = self._read_message(deadline)
+        except BaseException:
+            # A reply may still be in flight; the stream cannot be reused.
+            self.kill()
+            raise
+        if reply.get("id") != message["id"]:
+            self.kill()
+            raise _WorkerDied(f"reply id mismatch: {reply!r}")
+        return reply
+
+    def _kill_group(self) -> None:
+        if self.proc is None:
+            return
+        try:
+            os.killpg(self.proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
 
     def kill(self) -> None:
-        """Hard-stop the worker process. Safe to call more than once."""
+        """Hard-stop the worker and its process group. Safe to repeat."""
         proc = self.proc
         if proc is None:
             return
-        try:
-            if proc.poll() is None:
-                proc.kill()
-        except OSError:
-            pass
+        # Kill the group before reaping, while the leader pid is still held.
+        self._kill_group()
         try:
             proc.wait(timeout=2)
         except (OSError, subprocess.TimeoutExpired):
@@ -221,7 +285,9 @@ class _Worker:
                 try:
                     proc.wait(timeout=2)
                 except (OSError, subprocess.TimeoutExpired):
-                    self.kill()
+                    pass
+            # Also stops background processes that task code left behind.
+            self.kill()
             for stream in (proc.stdin, proc.stdout):
                 try:
                     if stream is not None:
@@ -248,6 +314,7 @@ class WorkerSession:
         self._worker = worker
         self._cancelled = False
         self._released = False
+        self._lock = threading.Lock()
 
     @property
     def pid(self) -> int | None:
@@ -268,12 +335,19 @@ class WorkerSession:
 
         Raises:
             RuntimeError: If the session was already released.
+            PoolClosedError: If the worker must be replaced after a timeout
+                or cancel and the pool is closed.
         """
         if self._released:
             raise RuntimeError("session has already been released")
         return self._run_deadline(code, _deadline(timeout))
 
     def _run_deadline(self, code: str, deadline: float | None) -> TaskResult:
+        with self._lock:
+            # A timeout or cancel killed the previous worker; start fresh.
+            if not self._worker.alive:
+                self._worker = self._pool._replace(self._worker)
+            self._cancelled = False
         start = time.perf_counter()
         try:
             reply = self._worker.request({"op": "exec", "code": code}, deadline)
@@ -325,25 +399,30 @@ class WorkerSession:
             traceback=reply.get("traceback"),
             worker_pid=self._worker.pid,
             elapsed_ms=elapsed_ms,
+            stdout_truncated=bool(reply.get("stdout_truncated")),
+            stderr_truncated=bool(reply.get("stderr_truncated")),
         )
 
     def cancel(self) -> None:
         """Cancel the in-flight task by killing the worker.
 
         The blocked ``run`` returns a result with ``cancelled=True``. The
-        worker is replaced before the next task; session state is lost. Calls
-        after ``release()`` are ignored.
+        next ``run`` on this session starts a replacement worker; session
+        state is lost. If the task already finished, its result stands.
+        Calls after ``release()`` are ignored.
         """
-        if self._released:
-            return
-        self._cancelled = True
-        self._worker.kill()
+        with self._lock:
+            if self._released:
+                return
+            self._cancelled = True
+            self._worker.kill()
 
     def release(self) -> None:
         """Return the worker to the pool, resetting its Python state."""
-        if self._released:
-            return
-        self._released = True
+        with self._lock:
+            if self._released:
+                return
+            self._released = True
         self._pool._release(self._worker)
 
     def __enter__(self) -> WorkerSession:  # noqa: PYI034 - Python 3.10 support
@@ -362,6 +441,9 @@ class WarmWorkerPool:
         start_timeout: Seconds to wait for a worker's ready message.
         worker_path: Path to ``worker.py``. Defaults to the copy next to this
             module.
+        max_output_chars: Per-task cap on captured stdout and on captured
+            stderr, in characters. Extra output is dropped and the result's
+            ``stdout_truncated``/``stderr_truncated`` flag is set.
 
     The pool is thread-safe. ``run`` uses any idle worker and resets Python
     globals before reuse. Use ``checkout`` when a sequence of tasks must share
@@ -375,9 +457,13 @@ class WarmWorkerPool:
         size: int = 1,
         start_timeout: float = 10.0,
         worker_path: str | os.PathLike[str] | None = None,
+        max_output_chars: int = DEFAULT_MAX_OUTPUT_CHARS,
     ) -> None:
         if size < 1:
             raise ValueError("size must be at least 1")
+        if max_output_chars < 0:
+            raise ValueError("max_output_chars must not be negative")
+        self.max_output_chars = max_output_chars
         self.python = os.fspath(python) if python is not None else sys.executable
         self.size = size
         self.start_timeout = start_timeout
@@ -411,7 +497,9 @@ class WarmWorkerPool:
         return self
 
     def _spawn_locked(self) -> _Worker:
-        worker = _Worker(self.python, self.worker_path, self.start_timeout)
+        worker = _Worker(
+            self.python, self.worker_path, self.start_timeout, self.max_output_chars
+        )
         worker.start()
         self._all.add(worker)
         return worker
@@ -471,15 +559,29 @@ class WarmWorkerPool:
 
     def _discard(self, worker: _Worker) -> None:
         with self._lock:
-            if worker not in self._all:
-                return
-            self._all.remove(worker)
-            if not self._closed and self._started:
-                try:
-                    self._idle.put(self._spawn_locked())
-                except WorkerStartError:
-                    pass
+            if worker in self._all:
+                self._all.remove(worker)
+                if not self._closed and self._started:
+                    try:
+                        self._idle.put(self._spawn_locked())
+                    except WorkerStartError:
+                        pass
+        # Close even when close() already dropped the worker from _all, so
+        # pipes and the stderr file of checked-out workers are released.
         worker.close()
+
+    def _replace(self, worker: _Worker) -> _Worker:
+        """Swap a dead checked-out worker for a new one owned by the caller."""
+        with self._lock:
+            self._all.discard(worker)
+            if self._closed:
+                worker.close()
+                raise PoolClosedError("pool is closed")
+            try:
+                replacement = self._spawn_locked()
+            finally:
+                worker.close()
+        return replacement
 
     def _checkout_deadline(self, deadline: float | None) -> WorkerSession:
         self.start()
@@ -538,13 +640,19 @@ class WarmWorkerPool:
             self._closed = True
             workers = list(self._all)
             self._all.clear()
+            idle = set()
             while True:
                 try:
-                    self._idle.get_nowait()
+                    idle.add(self._idle.get_nowait())
                 except queue.Empty:
                     break
         for worker in workers:
-            worker.close()
+            if worker in idle:
+                worker.close()
+            else:
+                # Checked out: another thread may be blocked on its pipes.
+                # Kill it; the session's release() closes the pipes.
+                worker.kill()
 
     def __enter__(self) -> WarmWorkerPool:  # noqa: PYI034 - Python 3.10 support
         return self.start()

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Persistent CPython worker for the warm worker pool prototype.
 
-The worker speaks line-delimited JSON over stdin/stdout and executes many
-requests in one process. State persists in a module-level namespace until the
-parent sends ``reset``.
+Experimental prototype. The worker speaks line-delimited JSON over
+stdin/stdout and executes many requests in one process. State persists in a
+module-level namespace until the parent sends ``reset``.
 
 This is NOT a security boundary. The worker is a normal CPython subprocess
 with the OS authority of the user that started it: filesystem, network, env,
@@ -16,17 +16,24 @@ Parent -> worker:
 
 Worker -> parent:
   {"event": "ready", "pid": 1234}
-  {"event": "done", "id": 1, "ok": true, "stdout": "...", "stderr": ""}
+  {"event": "done", "id": 1, "ok": true, "stdout": "...", "stderr": "",
+   "stdout_truncated": false, "stderr_truncated": false}
   {"event": "done", "id": 1, "ok": false, "stdout": "", "stderr": "...",
+   "stdout_truncated": false, "stderr_truncated": false,
    "error": "ZeroDivisionError", "message": "...", "traceback": "..."}
 
-Capture is at the ``sys.stdout``/``sys.stderr`` level. Direct file-descriptor
-writes (``os.write``, C extensions) bypass capture; the protocol stream is a
-duplicated descriptor so such writes cannot corrupt request/response framing.
+Capture is at the ``sys.stdout``/``sys.stderr`` level and keeps at most
+``--max-output-chars`` characters per stream; the rest is dropped and the
+``*_truncated`` flag is set. ``error``, ``message``, and ``traceback`` are
+cut to ``DETAIL_LIMIT`` characters. Direct file-descriptor writes (``os.write``, C
+extensions) bypass capture. The protocol uses private duplicates of fds 0 and
+1, and fds 0, 1, and 2 point at the null device, so task code and its child
+processes cannot read requests or corrupt response framing through them.
 """
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import io
 import json
@@ -35,27 +42,61 @@ import sys
 import traceback
 from typing import TextIO
 
+DEFAULT_MAX_OUTPUT_CHARS = 1_000_000
+DETAIL_LIMIT = 8000
+
 _protocol_stream: TextIO | None = None
 
 
-def _isolate_protocol_stream() -> TextIO:
-    """Keep a private protocol descriptor and detach task output from it.
+class CappedText(io.TextIOBase):
+    """Text sink that keeps the first ``limit`` characters written to it."""
 
-    fd 1 is duplicated for the protocol, then fd 1 and fd 2 are pointed at
-    the null device. ``sys.stdout``/``sys.stderr`` still refer to fds 1 and 2,
-    so direct writes from task code are discarded instead of corrupting the
-    JSON channel. Python-level ``print`` is captured by ``redirect_stdout``.
+    def __init__(self, limit: int) -> None:
+        super().__init__()
+        self.limit = limit
+        self.size = 0
+        self.truncated = False
+        self._parts: list[str] = []
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, text: str) -> int:
+        if not isinstance(text, str):
+            raise TypeError(f"write() argument must be str, not {type(text).__name__}")
+        room = self.limit - self.size
+        if len(text) > room:
+            self.truncated = True
+            kept = text[: max(room, 0)]
+        else:
+            kept = text
+        if kept:
+            self._parts.append(kept)
+            self.size += len(kept)
+        return len(text)
+
+    def getvalue(self) -> str:
+        return "".join(self._parts)
+
+
+def _isolate_protocol_streams() -> tuple[TextIO, TextIO]:
+    """Keep private protocol descriptors and detach task I/O from them.
+
+    fds 0 and 1 are duplicated for the protocol (``os.dup`` descriptors are
+    not inherited by child processes), then fds 0, 1, and 2 are pointed at the
+    null device. Direct reads get EOF and direct writes are discarded instead
+    of consuming requests or corrupting the JSON channel. Python-level
+    ``print`` is captured by ``redirect_stdout``.
     """
-    protocol = os.fdopen(
-        os.dup(sys.stdout.fileno()), "w", encoding="utf-8", buffering=1
-    )
-    devnull = os.open(os.devnull, os.O_WRONLY)
+    requests = os.fdopen(os.dup(0), "r", encoding="utf-8")
+    protocol = os.fdopen(os.dup(1), "w", encoding="utf-8", buffering=1)
+    devnull = os.open(os.devnull, os.O_RDWR)
     try:
-        os.dup2(devnull, sys.stdout.fileno())
-        os.dup2(devnull, sys.stderr.fileno())
+        for fd in (0, 1, 2):
+            os.dup2(devnull, fd)
     finally:
         os.close(devnull)
-    return protocol
+    return requests, protocol
 
 
 def send(message: dict) -> None:
@@ -85,13 +126,37 @@ def fresh_namespace() -> dict:
     return {"__name__": "__main__"}
 
 
+def _clip(text: str) -> str:
+    if len(text) <= DETAIL_LIMIT:
+        return text
+    return text[:DETAIL_LIMIT] + "... [truncated]"
+
+
+def _describe(exc: BaseException) -> tuple[str, str]:
+    """Message and traceback for exc; a raising ``__str__`` must not kill us."""
+    try:
+        message = str(exc)
+    except BaseException:  # noqa: BLE001 - task-defined __str__
+        message = "<exception str() failed>"
+    try:
+        trace = traceback.format_exc(limit=5)
+    except BaseException:  # noqa: BLE001 - task-defined __str__
+        trace = f"{type(exc).__name__}: {message}"
+    return _clip(message), _clip(trace)
+
+
 def main() -> None:
     global _protocol_stream
-    _protocol_stream = _isolate_protocol_stream()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--max-output-chars", type=int, default=DEFAULT_MAX_OUTPUT_CHARS
+    )
+    args = parser.parse_args()
+    requests, _protocol_stream = _isolate_protocol_streams()
     namespace = fresh_namespace()
     send({"event": "ready", "pid": os.getpid()})
 
-    for line in sys.stdin:
+    for line in requests:
         request = json.loads(line)
         op = request.get("op")
         if op == "shutdown":
@@ -112,8 +177,8 @@ def main() -> None:
             )
             continue
 
-        stdout = io.StringIO()
-        stderr = io.StringIO()
+        stdout = CappedText(args.max_output_chars)
+        stderr = CappedText(args.max_output_chars)
         try:
             with (
                 contextlib.redirect_stdout(stdout),
@@ -125,6 +190,7 @@ def main() -> None:
                     compile(request["code"], "<warm-worker>", "exec"), namespace
                 )
         except BaseException as exc:  # noqa: BLE001 - the parent classifies
+            message, trace = _describe(exc)
             send(
                 {
                     "event": "done",
@@ -132,9 +198,11 @@ def main() -> None:
                     "ok": False,
                     "stdout": stdout.getvalue(),
                     "stderr": stderr.getvalue(),
-                    "error": type(exc).__name__,
-                    "message": str(exc),
-                    "traceback": traceback.format_exc(limit=5),
+                    "stdout_truncated": stdout.truncated,
+                    "stderr_truncated": stderr.truncated,
+                    "error": _clip(type(exc).__name__),
+                    "message": message,
+                    "traceback": trace,
                 }
             )
         else:
@@ -145,6 +213,8 @@ def main() -> None:
                     "ok": True,
                     "stdout": stdout.getvalue(),
                     "stderr": stderr.getvalue(),
+                    "stdout_truncated": stdout.truncated,
+                    "stderr_truncated": stderr.truncated,
                 }
             )
 
